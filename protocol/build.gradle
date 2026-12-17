@@ -1,0 +1,14 @@
+// Contratos compartilhados entre o servidor MCP e a ponte (ver vault: Protocolo da Ponte, ADR-023).
+// A ponte compila estas fontes diretamente (o Minecraft já fornece o Gson em tempo de execução).
+plugins { id 'java-library' }
+
+dependencies {
+    compileOnly "com.google.code.gson:gson:${gson_version}"
+    testImplementation "com.google.code.gson:gson:${gson_version}"
+    testImplementation platform("org.junit:junit-bom:${junit_version}")
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// Também compilado pela ponte (Java 25); aqui mira Java 21 por causa do servidor MCP.
+tasks.withType(JavaCompile).configureEach { options.release = 21 }

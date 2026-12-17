@@ -1,0 +1,26 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="MIT"
+
+[[mods]]
+modId="craftai_bridge"
+version="${craftai_version}"
+displayName="CraftAI Bridge"
+description='''
+Ponte de desenvolvimento do CraftAI: expõe a instância do jogo ao servidor MCP.
+Inativa fora de ambientes de desenvolvimento.
+'''
+
+[[dependencies.craftai_bridge]]
+    modId="neoforge"
+    type="required"
+    versionRange="[${neo_version},)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.craftai_bridge]]
+    modId="minecraft"
+    type="required"
+    versionRange="${minecraft_version_range}"
+    ordering="NONE"
+    side="BOTH"

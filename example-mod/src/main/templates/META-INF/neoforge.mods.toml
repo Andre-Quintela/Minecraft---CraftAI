@@ -1,0 +1,25 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="MIT"
+
+[[mods]]
+modId="craftai_example"
+version="${craftai_version}"
+displayName="CraftAI Example"
+description='''
+Mod de exemplo do CraftAI: máquinas de referência para validar o framework.
+'''
+
+[[dependencies.craftai_example]]
+    modId="neoforge"
+    type="required"
+    versionRange="[${neo_version},)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.craftai_example]]
+    modId="minecraft"
+    type="required"
+    versionRange="${minecraft_version_range}"
+    ordering="NONE"
+    side="BOTH"

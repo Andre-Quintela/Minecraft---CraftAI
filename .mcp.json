@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "craftai": {
+      "command": "java",
+      "args": [
+        "-jar", "mcp-server/build/libs/craftai-mcp.jar",
+        "--project-dir", ".",
+        "--module", ":example-mod"
+      ]
+    }
+  }
+}

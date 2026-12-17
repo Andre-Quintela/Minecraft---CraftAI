@@ -1,0 +1,23 @@
+// Plugin Gradle do CraftAI (ADR-017): injeta a ponte apenas nas runs de desenvolvimento.
+plugins {
+    id 'java-gradle-plugin'
+}
+
+group = 'dev.craftai'
+version = '0.1.0-SNAPSHOT'
+
+// Compila com a JVM do Gradle, mirando Java 17 (mínimo suportado pelo Gradle 9).
+tasks.withType(JavaCompile).configureEach { options.release = 17; options.encoding = "UTF-8" }
+
+dependencies {
+    compileOnly 'net.neoforged:moddev-gradle:2.0.150'
+}
+
+gradlePlugin {
+    plugins {
+        craftai {
+            id = 'dev.craftai'
+            implementationClass = 'dev.craftai.gradle.CraftAIPlugin'
+        }
+    }
+}

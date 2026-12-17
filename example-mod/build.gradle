@@ -1,0 +1,34 @@
+// Mod de exemplo / piloto (ADR-021). Mod id: craftai_example
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version "${moddev_version}"
+    id 'dev.craftai'
+}
+
+base { archivesName = 'craftai-example' }
+
+neoForge {
+    version = project.neo_version
+    mods {
+        craftai_example { sourceSet(sourceSets.main) }
+    }
+    runs {
+        configureEach {
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'craftai_example'
+        }
+    }
+}
+
+var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
+    var props = [
+            minecraft_version_range: minecraft_version_range,
+            neo_version            : neo_version,
+            craftai_version        : craftai_version,
+    ]
+    inputs.properties props
+    expand props
+    from 'src/main/templates'
+    into 'build/generated/sources/modMetadata'
+}
+sourceSets.main.resources.srcDir generateModMetadata
+neoForge.ideSyncTask generateModMetadata

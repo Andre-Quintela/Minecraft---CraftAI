@@ -1,0 +1,19 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        maven { url = 'https://maven.neoforged.net/releases' }
+    }
+    // Plugin Gradle do CraftAI (ADR-017), consumido como included build durante o desenvolvimento.
+    includeBuild('gradle-plugin')
+}
+
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
+rootProject.name = 'craftai'
+
+include 'protocol'
+include 'mcp-server'
+include 'bridge'
+include 'example-mod'

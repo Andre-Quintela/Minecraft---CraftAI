@@ -1,0 +1,31 @@
+// Mod-ponte (ver vault: Ponte Servidor, Ponte Cliente). Mod id: craftai_bridge
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version "${moddev_version}"
+}
+
+base { archivesName = 'craftai-bridge' }
+
+// O protocolo é compilado junto com a ponte; o Gson vem do próprio Minecraft.
+sourceSets.main.java.srcDir(rootProject.file('protocol/src/main/java'))
+
+neoForge {
+    version = project.neo_version
+    mods {
+        craftai_bridge { sourceSet(sourceSets.main) }
+    }
+}
+
+var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
+    var props = [
+            minecraft_version_range: minecraft_version_range,
+            neo_version            : neo_version,
+            craftai_version        : craftai_version,
+    ]
+    inputs.properties props
+    expand props
+    from 'src/main/templates'
+    into 'build/generated/sources/modMetadata'
+}
+sourceSets.main.resources.srcDir generateModMetadata
+neoForge.ideSyncTask generateModMetadata

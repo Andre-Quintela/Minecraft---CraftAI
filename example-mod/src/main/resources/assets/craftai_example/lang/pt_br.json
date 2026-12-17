@@ -1,0 +1,9 @@
+{
+  "itemGroup.craftai_example": "CraftAI Exemplo",
+  "block.craftai_example.crusher": "Triturador",
+  "block.craftai_example.creative_generator": "Gerador Criativo",
+  "item.craftai_example.iron_dust": "Pó de Ferro",
+  "item.craftai_example.gold_dust": "Pó de Ouro",
+  "item.craftai_example.copper_dust": "Pó de Cobre",
+  "message.craftai_example.crusher.status": "Energia: %s/%s FE | Progresso: %s/%s"
+}

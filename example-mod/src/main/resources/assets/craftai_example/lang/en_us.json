@@ -1,0 +1,9 @@
+{
+  "itemGroup.craftai_example": "CraftAI Example",
+  "block.craftai_example.crusher": "Crusher",
+  "block.craftai_example.creative_generator": "Creative Generator",
+  "item.craftai_example.iron_dust": "Iron Dust",
+  "item.craftai_example.gold_dust": "Gold Dust",
+  "item.craftai_example.copper_dust": "Copper Dust",
+  "message.craftai_example.crusher.status": "Energy: %s/%s FE | Progress: %s/%s"
+}

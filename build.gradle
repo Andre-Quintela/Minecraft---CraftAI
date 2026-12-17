@@ -1,0 +1,15 @@
+// Configuração comum a todos os módulos do CraftAI.
+subprojects {
+    group = rootProject.craftai_group
+    version = rootProject.craftai_version
+
+    pluginManager.withPlugin('java') {
+        java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+        tasks.withType(JavaCompile).configureEach {
+            options.encoding = 'UTF-8'
+            options.release = 25
+        }
+        repositories { mavenCentral() }
+        tasks.withType(Test).configureEach { useJUnitPlatform() }
+    }
+}

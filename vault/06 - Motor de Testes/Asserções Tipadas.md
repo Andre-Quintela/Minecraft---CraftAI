@@ -1,0 +1,32 @@
+---
+tipo: testes
+status: proposto
+tags: [craftai, tipo/testes]
+criado: 2026-12-16
+atualizado: 2026-12-16
+relacionados: ["[[ADR-013 IA Não Reprova Regressão]]", "[[Modelo de Cenário]]", "[[EP-11 Asserções Tipadas]]"]
+---
+
+# Asserções Tipadas
+
+Somente estas asserções podem reprovar regressão ([[ADR-013 IA Não Reprova Regressão]]).
+
+| Família | Exemplos | Fase |
+|---|---|---|
+| **Bloco** | bloco em pos é X; propriedade de blockstate = valor; bloco ausente | F2 |
+| **Block entity** | campo de inspetor (`progress == 0`); NBT path (com aviso de fragilidade) | F2 |
+| **Inventário** | contém item/quantidade; slot vazio; total de itens; componentes de item | F2 |
+| **Energia / fluido** | igual, maior, menor, entre; fluido e quantidade | F2 |
+| **Entidade** | existe/não existe tipo X na região; contagem; dados | F2 |
+| **Logs e exceções** | nenhum ERROR; nenhuma exceção; mensagem com regex aparece | F2 |
+| **Temporais** | `eventually` (até N ticks); `never` (durante N ticks); `stable` (inalterado por N ticks) | F2 |
+| **Cliente / GUI** | slot exibido contém X; dado do menu exibido = valor do servidor | F3 |
+| **Visual** | similaridade com golden image ≥ limiar, em cena de captura | F4 |
+
+## Resultado de uma asserção
+```json
+{ "assertion": "inventory.contains", "target": [2,1,1], "expected": {"item":"examplemod:iron_dust","count":2},
+  "actual": {"item":"examplemod:iron_dust","count":1}, "tick": 220, "passed": false,
+  "evidence": ["evidence/step-3/snapshot.json", "evidence/step-3/log.txt"] }
+```
+Esperado × obtido sempre presentes, para o diagnóstico ([[Diagnóstico e Pacote de Evidências]]).

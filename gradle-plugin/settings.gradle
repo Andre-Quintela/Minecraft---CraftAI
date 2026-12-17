@@ -1,0 +1,10 @@
+pluginManagement {
+    repositories { gradlePluginPortal() }
+}
+dependencyResolutionManagement {
+    repositories {
+        gradlePluginPortal()
+        maven { url = 'https://maven.neoforged.net/releases' }
+    }
+}
+rootProject.name = 'craftai-gradle-plugin'
