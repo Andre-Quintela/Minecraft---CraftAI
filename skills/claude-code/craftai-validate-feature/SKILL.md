@@ -61,7 +61,9 @@ Quando uma regra estiver verificada, registre-a como cenário para rodar sem IA 
    Ou escreva à mão `src/craftai/scenarios/_drafts/<feature>/<regra>.yaml` com `spec`, `covers: [R1]`, `setup` e `steps`
    (posições relativas à arena, y = 0 é o piso). Prefira `assert_eventually`/`assert_never` com limites de ticks.
 2. `scenario_validate {path}` até ficar válido (os erros trazem linha e caminho).
-3. `scenario_run {path}` até passar. Na falha, o relatório traz o passo, esperado × obtido.
+3. `scenario_run {path}` até passar. Na falha, o relatório traz o passo, esperado × obtido, `diagnosis` (pistas:
+   `exception`, `setup`, `partial`, `inert`, `timing`) e, no `report.json`, `evidence.changesSinceLastAction`: o que o
+   mod mudou sozinho na arena desde a última ação do cenário (nada mudou = o mod não reagiu).
 4. Confirme que o cenário **pega o bug**: se o mod tiver flags de bug, rode com `instance_restart {systemProperties}`
    e veja o cenário falhar.
 5. Mova o arquivo para fora de `_drafts/` e diga ao usuário que ele precisa revisar e aprovar com

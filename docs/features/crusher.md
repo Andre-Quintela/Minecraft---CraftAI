@@ -69,6 +69,7 @@ Ativados por `-Dcraftai_example.bugs=<lista>` (no MCP: `instance_start` com
 | `void_overflow` | ignora saída cheia e destrói o excedente | R4 |
 | `fast_processing` | ciclo de 100 ticks | R1 |
 | `gui_accepts_any` | a GUI aceita qualquer item na entrada | R11 |
+| `no_tick` | o block entity não tica (nunca processa) | R1, R10 |
 
 ## Fora do escopo
 - Tela desenhada (pixels) da GUI: R11 cobre o menu (lógica); a aparência fica para screenshot/golden image (F4).
@@ -79,11 +80,11 @@ Em `example-mod/src/craftai/scenarios/crusher/` (rodam com `./gradlew :example-m
 
 | Cenário | Regras | Bugs plantados que derruba |
 |---|---|---|
-| `processing.yaml` | R1, R2, R10 | `single_output`, `free_energy`, `fast_processing` |
+| `processing.yaml` | R1, R2, R10 | `single_output`, `free_energy`, `fast_processing`, `no_tick` |
 | `no_energy.yaml` | R3 | `single_output`, `free_energy`, `progress_not_saved` |
 | `output_full.yaml` | R4 | `void_overflow`, `progress_not_saved` |
 | `automation.yaml` | R6, R7 | `single_output` |
-| `recipes.yaml` (3 instâncias) | R1 | `single_output` |
+| `recipes.yaml` (3 instâncias) | R1 | `single_output`, `no_tick` |
 | `break_drops.yaml` | R9 | — |
 | `input_empty.yaml` | R5 | — |
 | `gui.yaml` | R11 | `gui_accepts_any` |

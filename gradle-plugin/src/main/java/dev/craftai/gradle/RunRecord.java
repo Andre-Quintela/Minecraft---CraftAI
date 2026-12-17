@@ -116,11 +116,78 @@ final class RunRecord {
             failures.add(f);
         }
         results.add("failures", failures);
+        // Ids que passaram em todas as instâncias: base do contador de falhas consecutivas das próximas execuções.
+        java.util.Set<String> failedIds = new java.util.TreeSet<>();
+        java.util.Set<String> passedIds = new java.util.TreeSet<>();
+        for (JsonObject r : reports) {
+            if (!r.has("id")) continue;
+            String id = r.get("id").getAsString();
+            if ("passed".equals(r.has("status") ? r.get("status").getAsString() : "")) passedIds.add(id);
+            else failedIds.add(id);
+        }
+        passedIds.removeAll(failedIds);
+        JsonArray passed = new JsonArray();
+        passedIds.forEach(passed::add);
+        results.add("passed", passed);
         run.add("results", results);
         run.addProperty("replay", "./gradlew craftaiTest -Pcraftai.replay=" + runId);
         Files.writeString(new File(dir, RUN_FILE).toPath(), GSON.toJson(run) + "\n", StandardCharsets.UTF_8);
         prune(runsDir);
         return dir;
+    }
+
+    /** Falha consecutiva de um cenário: quantas execuções seguidas (incluindo a atual) e desde qual execução. */
+    record Streak(int runs, String since) {}
+
+    /**
+     * Para cada cenário que falhou agora, conta as execuções registradas anteriores em que ele também falhou, da mais
+     * recente para trás. Para numa execução em que passou; pula as que não o executaram (filtro {@code craftai.tests});
+     * para em registros antigos sem a lista de aprovados (não dá para saber).
+     */
+    static Map<String, Streak> streaks(File runsDir, List<JsonObject> reports) {
+        java.util.Set<String> failing = new java.util.TreeSet<>();
+        for (JsonObject r : reports) {
+            if (r.has("id") && !"passed".equals(r.has("status") ? r.get("status").getAsString() : "")) failing.add(r.get("id").getAsString());
+        }
+        Map<String, Streak> out = new java.util.TreeMap<>();
+        if (failing.isEmpty()) return out;
+        String[] ids = runsDir.list();
+        List<JsonObject> history = new ArrayList<>();
+        if (ids != null) {
+            String[] desc = sorted(ids);
+            for (int i = desc.length - 1; i >= 0; i--) {
+                File f = new File(new File(runsDir, desc[i]), RUN_FILE);
+                if (!f.isFile()) continue;
+                try {
+                    history.add(JsonParser.parseString(Files.readString(f.toPath(), StandardCharsets.UTF_8)).getAsJsonObject());
+                } catch (IOException | RuntimeException ignored) {
+                    // registro corrompido: ignora
+                }
+            }
+        }
+        for (String id : failing) {
+            int runs = 1;
+            String since = null;
+            for (JsonObject run : history) {
+                JsonObject res = run.has("results") ? run.getAsJsonObject("results") : null;
+                if (res == null || !res.has("passed")) break;
+                if (contains(res.getAsJsonArray("passed"), id, false)) break;
+                if (!res.has("failures") || !contains(res.getAsJsonArray("failures"), id, true)) continue;
+                runs++;
+                since = run.has("runId") ? run.get("runId").getAsString() : null;
+            }
+            out.put(id, new Streak(runs, since));
+        }
+        return out;
+    }
+
+    private static boolean contains(JsonArray arr, String id, boolean objects) {
+        for (var e : arr) {
+            String v = objects ? (e.isJsonObject() && e.getAsJsonObject().has("id") ? e.getAsJsonObject().get("id").getAsString() : null)
+                    : (e.isJsonPrimitive() ? e.getAsString() : null);
+            if (id.equals(v)) return true;
+        }
+        return false;
     }
 
     /** Mantém só as {@value #KEEP} execuções mais recentes (os ids ordenam por data). */

@@ -343,29 +343,34 @@ final class ServerOps {
 
     // ------------------------------------------------------------------ snapshots de região
 
-    private record BlockSnap(String state, String nbt) {}
+    record BlockSnap(String state, String nbt) {}
 
-    private record Snapshot(String dimension, Region region, long gameTime, java.util.Map<BlockPos, BlockSnap> blocks,
-                            java.util.Map<String, Integer> entityCounts) {}
+    record Snapshot(String dimension, Region region, long gameTime, java.util.Map<BlockPos, BlockSnap> blocks,
+                    java.util.Map<String, Integer> entityCounts) {}
 
     private final java.util.Map<String, Snapshot> snapshots = new java.util.concurrent.ConcurrentHashMap<>();
 
     private Snapshot capture(MinecraftServer server, ServerLevel level, Region r, String dim) {
+        return capture(level, r, true);
+    }
+
+    /** Estado de blocos (com NBT de block entities) e contagem de entidades da região; jogadores opcionais. */
+    static Snapshot capture(ServerLevel level, Region r, boolean includePlayers) {
         java.util.Map<BlockPos, BlockSnap> blocks = new java.util.HashMap<>();
         for (BlockPos pos : r.positions()) {
             BlockState st = level.getBlockState(pos);
             BlockEntity be = level.getBlockEntity(pos);
-            String nbt = be == null ? null : be.saveWithoutMetadata(server.registryAccess()).toString();
+            String nbt = be == null ? null : be.saveWithoutMetadata(level.registryAccess()).toString();
             if (!st.isAir() || be != null) blocks.put(pos.immutable(), new BlockSnap(BlockStateParser.serialize(st), nbt));
         }
         java.util.Map<String, Integer> entities = new java.util.TreeMap<>();
         AABB box = new AABB(r.min.getX(), r.min.getY(), r.min.getZ(), r.max.getX() + 1, r.max.getY() + 1, r.max.getZ() + 1);
-        for (Entity e : level.getEntities((Entity) null, box, e -> true)) {
+        for (Entity e : level.getEntities((Entity) null, box, e -> includePlayers || !(e instanceof net.minecraft.world.entity.player.Player))) {
             String key = String.valueOf(BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()));
             if (e instanceof ItemEntity ie) key += "[" + itemId(ie.getItem().getItem()) + "]";
             entities.merge(key, e instanceof ItemEntity ie ? ie.getItem().getCount() : 1, Integer::sum);
         }
-        return new Snapshot(dim, r, level.getGameTime(), blocks, entities);
+        return new Snapshot(String.valueOf(level.dimension().identifier()), r, level.getGameTime(), blocks, entities);
     }
 
     private JsonElement snapshot(MinecraftServer server, JsonObject p) {
@@ -387,6 +392,16 @@ final class ServerOps {
         ServerLevel level = level(server, p);
         Snapshot now = capture(server, level, before.region, before.dimension);
         int limit = Math.max(1, Math.min(500, Json.integer(p, "limit", 100)));
+        JsonObject res = Json.obj("name", name, "ticksSinceSnapshot", level.getGameTime() - before.gameTime);
+        compare(before, now, limit, BlockPos.ZERO).entrySet().forEach(en -> res.add(en.getKey(), en.getValue()));
+        return res;
+    }
+
+    /**
+     * Diferença entre dois snapshots da mesma região: blocos (estado e chaves de NBT alteradas) e saldo de entidades.
+     * Posições relativas a {@code relativeTo} (BlockPos.ZERO = absolutas).
+     */
+    static JsonObject compare(Snapshot before, Snapshot now, int limit, BlockPos relativeTo) {
         JsonArray changes = new JsonArray();
         int changed = 0;
         java.util.Set<BlockPos> all = new java.util.HashSet<>(before.blocks.keySet());
@@ -405,7 +420,7 @@ final class ServerOps {
             if (!stateChanged && !nbtChanged) continue;
             changed++;
             if (changes.size() >= limit) continue;
-            JsonObject c = Json.obj("pos", Json.pos(pos.getX(), pos.getY(), pos.getZ()));
+            JsonObject c = Json.obj("pos", Json.pos(pos.getX() - relativeTo.getX(), pos.getY() - relativeTo.getY(), pos.getZ() - relativeTo.getZ()));
             if (stateChanged) {
                 c.addProperty("before", sa);
                 c.addProperty("after", sb);
@@ -423,8 +438,7 @@ final class ServerOps {
             int y = now.entityCounts.getOrDefault(k, 0);
             if (x != y) entities.addProperty(k, (y - x > 0 ? "+" : "") + (y - x) + " (" + x + "→" + y + ")");
         }
-        return Json.obj("name", name, "ticksSinceSnapshot", level.getGameTime() - before.gameTime,
-                "changedBlocks", changed, "returned", changes.size(), "changes", changes, "entities", entities);
+        return Json.obj("changedBlocks", changed, "returned", changes.size(), "changes", changes, "entities", entities);
     }
 
     /** Diferença compacta entre dois SNBT: chaves de topo que mudaram (com valores truncados). */

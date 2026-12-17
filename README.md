@@ -54,7 +54,8 @@ Em outro repositório: `./gradlew craftaiInstallLocal` aqui, depois plugin `dev.
 4. **Regressão sem IA:** `./gradlew craftaiTest` roda os aprovados num servidor GameTest headless, gera
    `build/craftai/gametest/junit.xml` + `report.html` (passo que falhou, esperado × obtido, logs e estado da arena) e
    falha se algum cenário falhar **ou** se um aprovado foi alterado ("teste modificado").
-   `-Pcraftai.includeUnapproved=true` inclui os não aprovados; `-Pcraftai.tests=meumod:crusher/*` filtra;
+   `-Pcraftai.includeUnapproved=true` inclui os não aprovados; `-Pcraftai.tests=meumod:crusher/*` filtra por id e
+   `-Pcraftai.tags=gui,!lento` por tags;
    `-Pcraftai.repeat=20` repete cada cenário (o relatório mostra a taxa de falha por cenário e acusa instáveis).
    Cada execução fica registrada em `build/craftai/runs/<run-id>/` (`run.json` com versões, commit, parâmetros e
    falhas + os cenários usados); `-Pcraftai.replay=<run-id>` reexecuta com os mesmos cenários e parâmetros.

@@ -54,4 +54,15 @@ class HtmlReportTest {
         org.junit.jupiter.api.Assertions.assertTrue(html.contains("<img class=\"shot\" src=\"m_a.png\""), html);
         org.junit.jupiter.api.Assertions.assertTrue(html.contains("<b>partial:</b> obtido 1 de 2"), html);
     }
+
+    @org.junit.jupiter.api.Test
+    void showsChangesSinceLastAction() {
+        JsonObject r = JsonParser.parseString("{\"id\":\"m:a\",\"status\":\"failed\",\"evidence\":{\"gameTime\":5,"
+                + "\"changesSinceLastAction\":{\"ticks\":200,\"afterStep\":\"steps[1] insert\",\"changedBlocks\":1,\"changes\":[{\"pos\":[1,1,1],\"block\":\"m:crusher\","
+                + "\"nbt\":{\"progress\":\"0 → 100\"}}],\"entities\":{\"minecraft:item[m:dust]\":\"+1 (0→1)\"}}}}").getAsJsonObject();
+        String html = HtmlReport.render("t", java.util.List.of(r));
+        org.junit.jupiter.api.Assertions.assertTrue(html.contains("Mudanças desde a última ação do cenário (1 bloco(s) em 200 ticks, após steps[1] insert)"), html);
+        org.junit.jupiter.api.Assertions.assertTrue(html.contains("progress: 0 → 100"), html);
+        org.junit.jupiter.api.Assertions.assertTrue(html.contains("<code>minecraft:item[m:dust]</code> +1 (0→1)"), html);
+    }
 }

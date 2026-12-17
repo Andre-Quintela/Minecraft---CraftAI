@@ -64,6 +64,10 @@ public final class HtmlReport {
             h.append("<section id=\"s").append(i++).append("\" class=\"scenario ").append(ok ? "ok" : "bad").append("\"><h2>")
                     .append(badge(str(r, "status"))).append(' ').append(esc(str(r, "id"))).append("</h2>");
             h.append("<p>").append(esc(str(r, "message"))).append("</p>");
+            if (r.has("failStreak") && r.get("failStreak").getAsInt() > 1) {
+                h.append("<p class=\"streak\">Falha há <b>").append(r.get("failStreak").getAsInt()).append("</b> execuções seguidas")
+                        .append(r.has("failingSince") ? " (desde " + esc(str(r, "failingSince")) + ")" : "").append(".</p>");
+            }
             if (r.has("diagnosis") && r.get("diagnosis").isJsonArray()) {
                 h.append("<ul class=\"diagnosis\">");
                 for (JsonElement e : r.getAsJsonArray("diagnosis")) {
@@ -137,6 +141,7 @@ public final class HtmlReport {
         } else if (ev.has("screenshotError")) {
             h.append("<p class=\"meta\">Screenshot indisponível: ").append(esc(str(ev, "screenshotError"))).append("</p>");
         }
+        if (ev.has("changesSinceLastAction") && ev.get("changesSinceLastAction").isJsonObject()) changes(h, ev.getAsJsonObject("changesSinceLastAction"));
         JsonArray logs = ev.has("logs") && ev.get("logs").isJsonArray() ? ev.getAsJsonArray("logs") : new JsonArray();
         h.append("<h4>Logs WARN/ERROR durante o cenário (").append(logs.size()).append(")</h4>");
         if (logs.isEmpty()) h.append("<p class=\"meta\">Nenhum.</p>");
@@ -170,6 +175,48 @@ public final class HtmlReport {
             h.append("</tbody></table>");
         }
         h.append("</details>");
+    }
+
+    /** O que o mod mudou na arena entre a última ação do cenário e a falha (blocos, chaves de NBT e entidades). */
+    private static void changes(StringBuilder h, JsonObject d) {
+        JsonArray list = d.has("changes") && d.get("changes").isJsonArray() ? d.getAsJsonArray("changes") : new JsonArray();
+        JsonObject ents = d.has("entities") && d.get("entities").isJsonObject() ? d.getAsJsonObject("entities") : new JsonObject();
+        h.append("<h4>Mudanças desde a última ação do cenário (").append(esc(str(d, "changedBlocks"))).append(" bloco(s) em ")
+                .append(esc(str(d, "ticks"))).append(" ticks").append(d.has("afterStep") ? ", após " + esc(str(d, "afterStep")) : "")
+                .append(")</h4>");
+        if (list.isEmpty() && ents.isEmpty()) {
+            h.append("<p class=\"meta\">Nada mudou na arena.</p>");
+            return;
+        }
+        if (!list.isEmpty()) {
+            h.append("<table><thead><tr><th>Posição</th><th>Bloco</th><th>NBT (antes → depois)</th></tr></thead><tbody>");
+            for (JsonElement e : list) {
+                JsonObject c = e.getAsJsonObject();
+                String block = c.has("before") ? str(c, "before") + " → " + str(c, "after") : str(c, "block");
+                StringBuilder nbt = new StringBuilder();
+                if (c.has("nbt") && c.get("nbt").isJsonObject()) {
+                    for (var en : c.getAsJsonObject("nbt").entrySet()) {
+                        if (nbt.length() > 0) nbt.append('\n');
+                        nbt.append(en.getKey()).append(": ").append(en.getValue().isJsonPrimitive() ? en.getValue().getAsString() : json(en.getValue()));
+                    }
+                }
+                h.append("<tr><td class=\"num\">").append(esc(json(c.get("pos")))).append("</td><td><code>").append(esc(block))
+                        .append("</code></td><td><pre class=\"nbt\">").append(esc(nbt.toString())).append("</pre></td></tr>");
+            }
+            h.append("</tbody></table>");
+            int total = Integer.parseInt(str(d, "changedBlocks").isEmpty() ? "0" : str(d, "changedBlocks"));
+            if (total > list.size()) h.append("<p class=\"meta\">… e mais ").append(total - list.size()).append(" bloco(s).</p>");
+        }
+        if (!ents.isEmpty()) {
+            h.append("<p>Entidades: ");
+            boolean first = true;
+            for (var en : ents.entrySet()) {
+                if (!first) h.append(", ");
+                first = false;
+                h.append("<code>").append(esc(en.getKey())).append("</code> ").append(esc(en.getValue().getAsString()));
+            }
+            h.append("</p>");
+        }
     }
 
     private static String badge(String status) {
@@ -237,6 +284,8 @@ public final class HtmlReport {
             .scenario{border:1px solid var(--line);border-left:4px solid var(--ok);border-radius:6px;padding:12px 16px;margin:16px 0}
             .scenario.bad{border-left-color:var(--bad)}.failure{background:var(--soft);border-radius:6px;padding:4px 12px;margin:8px 0}
             details{margin:8px 0}summary{cursor:pointer;font-weight:600}a{color:inherit}
+            p.streak { color: var(--bad); }
+            pre.nbt { margin: 0; padding: 0; background: none; white-space: pre-wrap; font-size: 12px; }
             img.shot { max-width: 100%; border: 1px solid var(--line, #8884); border-radius: 6px; }
 ul.diagnosis { background: #f5a62322; border-left: 4px solid #f5a623; padding: .5em 1em .5em 2em; }
 """;

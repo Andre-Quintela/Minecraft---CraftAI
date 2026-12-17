@@ -61,6 +61,21 @@ public abstract class ReportTask extends DefaultTask {
                 }
             }
         }
+        // Falhas consecutivas (vault: Diagnóstico e Pacote de Evidências) a partir das execuções registradas.
+        if (getRunsDirectory().isPresent()) {
+            Map<String, RunRecord.Streak> streaks = RunRecord.streaks(getRunsDirectory().get().getAsFile(), reports);
+            for (JsonObject r : reports) {
+                RunRecord.Streak st = r.has("id") ? streaks.get(r.get("id").getAsString()) : null;
+                if (st == null || "passed".equals(str(r))) continue;
+                r.addProperty("failStreak", st.runs());
+                if (st.since() != null) r.addProperty("failingSince", st.since());
+            }
+            streaks.forEach((id, st) -> {
+                if (st.runs() > 1) {
+                    getLogger().warn("CraftAI: {} falha há {} execuções seguidas (desde {})", id, st.runs(), st.since());
+                }
+            });
+        }
         // Falhas primeiro: é o que o leitor procura.
         reports.sort((a, b) -> Boolean.compare("passed".equals(str(a)), "passed".equals(str(b))));
         File html = getHtml().get().getAsFile();

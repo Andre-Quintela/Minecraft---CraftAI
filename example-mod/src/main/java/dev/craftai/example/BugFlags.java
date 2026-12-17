@@ -22,7 +22,9 @@ public enum BugFlags {
     /** Leva 100 ticks em vez de 200. */
     FAST_PROCESSING,
     /** A GUI aceita qualquer item na entrada (o filtro de receita só vale para a automação). */
-    GUI_ACCEPTS_ANY;
+    GUI_ACCEPTS_ANY,
+    /** O triturador não registra ticker: o block entity nunca processa (erro comum ao esquecer getTicker). */
+    NO_TICK;
 
     public static final String PROPERTY = "craftai_example.bugs";
     private static final Set<BugFlags> ACTIVE = parse(System.getProperty(PROPERTY, ""));

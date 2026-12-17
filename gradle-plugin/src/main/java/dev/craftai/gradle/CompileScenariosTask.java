@@ -68,6 +68,31 @@ public abstract class CompileScenariosTask extends DefaultTask {
     @Input
     public abstract Property<Boolean> getIncludeUnapproved();
 
+    /**
+     * Filtro por tags em regressão ({@code -Pcraftai.tags=gui,!lento}): sem nomes positivos, entram todos; com eles, só
+     * cenários com ao menos uma dessas tags. {@code !tag} exclui. Vazio = sem filtro.
+     */
+    @Input
+    public abstract org.gradle.api.provider.ListProperty<String> getTags();
+
+    /** true se as tags do cenário passam no filtro (inclusões: qualquer uma; exclusões: nenhuma). */
+    static boolean tagsMatch(JsonObject scenario, List<String> filter) {
+        if (filter == null || filter.isEmpty()) return true;
+        Set<String> tags = new HashSet<>();
+        if (scenario.has("tags") && scenario.get("tags").isJsonArray()) scenario.getAsJsonArray("tags").forEach(t -> tags.add(t.getAsString()));
+        boolean anyInclude = false;
+        boolean included = false;
+        for (String f : filter) {
+            if (f.startsWith("!")) {
+                if (tags.contains(f.substring(1))) return false;
+            } else {
+                anyInclude = true;
+                included |= tags.contains(f);
+            }
+        }
+        return !anyInclude || included;
+    }
+
     @TaskAction
     public void compile() throws IOException {
         Path out = getOutputDirectory().get().getAsFile().toPath();
@@ -84,6 +109,7 @@ public abstract class CompileScenariosTask extends DefaultTask {
         Set<String> seenBaseIds = new HashSet<>();
         int count = 0;
         int skipped = 0;
+        int filtered = 0;
         for (File file : getSources().getFiles().stream().sorted().toList()) {
             String source = projectDir.relativize(file.toPath()).toString().replace('\\', '/');
             try {
@@ -101,6 +127,10 @@ public abstract class CompileScenariosTask extends DefaultTask {
                 }
                 if (regression && check.status() == ApprovalManifest.Status.UNAPPROVED && !includeUnapproved) {
                     skipped++;
+                    continue;
+                }
+                if (regression && !tagsMatch(r.scenarios().get(0), getTags().getOrElse(List.of()))) {
+                    filtered++;
                     continue;
                 }
 
@@ -138,8 +168,11 @@ public abstract class CompileScenariosTask extends DefaultTask {
             getLogger().warn("CraftAI: " + msg);
         }
         getLogger().lifecycle("CraftAI: {} cenário(s) compilado(s) em {}{}", count, out,
-                regression ? " (regressão: " + skipped + " arquivo(s) não aprovado(s) ignorado(s))" : "");
-        if (regression && count == 0) {
+                regression ? " (regressão: " + skipped + " arquivo(s) não aprovado(s) ignorado(s)"
+                        + (filtered > 0 ? ", " + filtered + " fora do filtro de tags " + getTags().get() : "") + ")" : "");
+        if (regression && count == 0 && filtered > 0) {
+            getLogger().warn("CraftAI: nenhum cenário com as tags {}.", getTags().get());
+        } else if (regression && count == 0) {
             getLogger().warn("CraftAI: nenhum cenário aprovado. Aprove com ./gradlew craftaiApprove --scenario <id> "
                     + "ou rode com -Pcraftai.includeUnapproved=true.");
         }

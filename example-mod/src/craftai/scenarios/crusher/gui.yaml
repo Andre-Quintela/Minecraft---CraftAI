@@ -4,6 +4,7 @@ id: craftai_example:crusher/gui
 title: A GUI aceita só minérios na entrada, mostra progresso e energia e entrega a saída
 spec: docs/features/crusher.md
 covers: [R11]
+tags: [gui]
 arena: { size: [3, 3, 3] }
 timeout_ticks: 400
 setup:

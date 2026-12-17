@@ -106,8 +106,18 @@ final class ScenarioExecution {
         try {
             while (index < steps.size()) {
                 Step s = steps.get(index);
-                if (stepStartTick < 0) stepStartTick = tick;
+                if (stepStartTick < 0) {
+                    stepStartTick = tick;
+                    if (PASSIVE.contains(s.action) && baselineDirty) { // estado logo após a última ação do cenário
+                        baseline = captureArena();
+                        baselineDirty = false;
+                    }
+                }
                 if (!execute(s)) break; // passo consome tempo: continua no próximo tick
+                if (!PASSIVE.contains(s.action)) {
+                    baselineDirty = true;
+                    lastAction = label(s);
+                }
                 if (status != Status.RUNNING) return;
                 index++;
                 stepStartTick = -1;
@@ -391,6 +401,17 @@ final class ScenarioExecution {
         } catch (RuntimeException e) {
             evidence = Json.obj("error", "Falha ao coletar evidências: " + e);
         }
+        // Só numa falha durante espera/asserção: aí a diferença é exatamente o que o mod fez sozinho desde a última ação.
+        if (baseline != null && !baselineDirty && s != null && PASSIVE.contains(s.action)) {
+            try {
+                JsonObject d = ServerOps.compare(baseline, captureArena(), EVIDENCE_MAX_CHANGES, origin);
+                d.addProperty("ticks", level.getGameTime() - baseline.gameTime());
+                if (lastAction != null) d.addProperty("afterStep", lastAction);
+                evidence.add("changesSinceLastAction", d);
+            } catch (RuntimeException e) {
+                evidence.addProperty("changesSinceLastAction", "Falha ao comparar com o estado após a última ação: " + e);
+            }
+        }
         JsonArray hints = diagnose(s, detail, evidence);
         if (!hints.isEmpty()) diagnosis = hints;
         if (gui.isOpen()) {
@@ -405,10 +426,24 @@ final class ScenarioExecution {
 
     private JsonObject evidence;
     private JsonArray diagnosis;
+    /** Passos que não mexem no mundo: o que muda durante eles é obra do mod (ou do tempo). */
+    private static final java.util.Set<String> PASSIVE = java.util.Set.of("wait", "assert", "assert_eventually", "assert_never",
+            "stable", "screenshot", "note");
+    /** Estado da arena logo após a última ação do cenário: a evidência de falha mostra o que o mod mudou desde então. */
+    private ServerOps.Snapshot baseline;
+    private boolean baselineDirty = true;
+    private String lastAction;
+    private static final int EVIDENCE_MAX_CHANGES = 40;
+
+    private ServerOps.Snapshot captureArena() {
+        int[] size = arenaSize();
+        return ServerOps.capture(level, new ServerOps.Region(origin, origin.offset(size[0] - 1, size[1] - 1, size[2] - 1)), false);
+    }
 
     /**
      * Heurísticas determinísticas sobre a falha (vault: Diagnóstico e Pacote de Evidências). São pistas para o agente,
-     * não veredito: exceção nos logs, valor parcial (obtido entre 0 e o esperado), alvo sem capability (setup).
+     * não veredito: exceção nos logs, valor parcial (obtido entre 0 e o esperado), alvo sem capability (setup), arena
+     * inalterada desde a última ação do cenário (inert) e prazo estourado (timing).
      */
     private static JsonArray diagnose(Step s, JsonArray results, JsonObject evidence) {
         JsonArray out = new JsonArray();
@@ -447,6 +482,15 @@ final class ScenarioExecution {
                             + fmt(want) + " esperado(s) — falha parcial (a lógica rodou, mas com quantidade/valor errado)."));
                 }
             }
+        }
+        JsonObject delta = evidence != null && evidence.has("changesSinceLastAction") && evidence.get("changesSinceLastAction").isJsonObject()
+                ? evidence.getAsJsonObject("changesSinceLastAction") : null;
+        boolean setupHint = false;
+        for (JsonElement e : out) setupHint |= "setup".equals(Json.str(e.getAsJsonObject(), "kind", ""));
+        if (delta != null && !setupHint && Json.integer(delta, "changedBlocks", -1) == 0 && delta.getAsJsonObject("entities").isEmpty()) {
+            out.add(Json.obj("kind", "inert", "message", "Nada mudou na arena nos " + Json.integer(delta, "ticks", 0)
+                    + " ticks desde a última ação do cenário (" + Json.str(delta, "afterStep", "início") + "): nenhum bloco, NBT ou "
+                    + "entidade. O mod não reagiu — confira energia, entrada, receita e se o block entity tem ticker."));
         }
         if (s != null && s.action.equals("assert_eventually") && out.isEmpty()) {
             out.add(Json.obj("kind", "timing", "message", "A condição não ocorreu dentro do prazo: confira se a máquina "

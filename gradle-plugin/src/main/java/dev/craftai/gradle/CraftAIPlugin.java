@@ -121,6 +121,7 @@ public class CraftAIPlugin implements Plugin<Project> {
             params.put("tests", tests);
             params.put("repeat", repeat);
             params.put("includeUnapproved", replaying ? "" : project.getProviders().gradleProperty("craftai.includeUnapproved").getOrElse(""));
+            params.put("tags", replaying ? "" : project.getProviders().gradleProperty("craftai.tags").getOrElse(""));
             params.put("replayOf", replaying ? replayId : "");
             t.getParameters().set(params);
             t.getJvmProps().set(jvmProps);
@@ -146,7 +147,7 @@ public class CraftAIPlugin implements Plugin<Project> {
             t.setGroup("verification");
             t.setDescription("Regressão: roda os cenários aprovados num servidor GameTest headless (JUnit em build/"
                     + GAMETEST_REPORT + "). -Pcraftai.includeUnapproved=true inclui os não aprovados; -Pcraftai.tests=<seletor> "
-                    + "filtra (ex.: meumod:crusher/*); -Pcraftai.repeat=N repete cada teste (instabilidade); -Pcraftai.replay=<run-id> "
+                    + "filtra (ex.: meumod:crusher/*); -Pcraftai.tags=gui,!lento filtra por tags; -Pcraftai.repeat=N repete cada teste (instabilidade); -Pcraftai.replay=<run-id> "
                     + "reexecuta uma execução registrada em build/" + RunRecord.RUNS_DIR + ".");
             t.dependsOn("runCraftaiGameTest");
         });
@@ -212,7 +213,12 @@ public class CraftAIPlugin implements Plugin<Project> {
             t.getRegression().set(regression);
             t.getIncludeUnapproved().set(project.getProviders().gradleProperty("craftai.includeUnapproved")
                     .map(Boolean::parseBoolean).orElse(false));
+            t.getTags().set(project.getProviders().gradleProperty("craftai.tags").map(CraftAIPlugin::splitTags).orElse(java.util.List.of()));
         });
+    }
+
+    static java.util.List<String> splitTags(String raw) {
+        return java.util.Arrays.stream(raw.split(",")).map(String::trim).filter(x -> !x.isEmpty()).toList();
     }
 
     static java.util.Map<String, String> extraProperties(Project project) {

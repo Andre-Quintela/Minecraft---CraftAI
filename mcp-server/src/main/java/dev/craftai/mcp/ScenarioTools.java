@@ -229,7 +229,7 @@ final class ScenarioTools {
         if (reportDir != null) {
             out.addProperty("reportDir", reportDir.toString());
             if (passed < reports.size()) {
-                out.addProperty("evidence", "Passos completos e evidências (logs, blocos e entidades da arena na falha) em "
+                out.addProperty("evidence", "Passos completos e evidências (logs, blocos, entidades e o que o mod mudou desde a última ação) em "
                         + reportDir.resolve("report.html") + " e report.json.");
             }
         }

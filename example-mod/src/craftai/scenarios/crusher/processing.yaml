@@ -4,6 +4,7 @@ id: craftai_example:crusher/processing
 title: Um minério vira dois pós consumindo exatamente 4000 FE
 spec: docs/features/crusher.md
 covers: [R1, R2, R10]
+tags: [smoke]
 arena: { size: [5, 3, 5] }
 timeout_ticks: 400
 setup:

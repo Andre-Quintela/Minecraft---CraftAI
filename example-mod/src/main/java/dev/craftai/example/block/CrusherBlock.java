@@ -58,6 +58,7 @@ public class CrusherBlock extends BaseEntityBlock {
 
     @Override
     public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+        if (dev.craftai.example.BugFlags.NO_TICK.on()) return null;
         return level.isClientSide() ? null : createTickerHelper(type, ModContent.CRUSHER_BE.get(),
                 (lvl, pos, st, be) -> be.serverTick(lvl, pos, st));
     }

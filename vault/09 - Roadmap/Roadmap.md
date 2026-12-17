@@ -51,6 +51,8 @@ flowchart LR
 - **Critério de saída:** cenário com GUI e sincronização rodando em CI com cliente headless.
 - **Estado (2026-12-17):** EP-16 entregue (relatório HTML); EP-15 com a parte de servidor entregue (ferramentas `gui_*`,
   passos e condição `gui` em cenários, `crusher/gui.yaml` no GameTest). Também a GUI no cliente (`as: player`, screenshot da tela) e a checagem de sincronização cliente × servidor (EP-17).
+  Evidências de falha completas: diff do que o mod mudou desde a última ação (pista `inert`) e contador de falhas
+  consecutivas. Uso em mods de outros repositórios (`craftaiInstallLocal`, `docs/instalacao.md`).
   Pendente: cenários com cliente em CI (critério de saída).
 
 ## F4 — Visual e ecossistema

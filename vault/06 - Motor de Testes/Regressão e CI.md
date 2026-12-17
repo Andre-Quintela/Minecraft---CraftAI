@@ -18,8 +18,9 @@ cenários **aprovados** → resumo no console + JUnit XML em `build/craftai/game
 `-Pcraftai.tests=<seletor>` (ex.: `meumod:crusher/*`, repassado como `--tests` ao servidor de GameTest) e
 `-Pcraftai.repeat=N` (`--repeatCount`; cada repetição aparece no JUnit). Medição de referência: suíte do triturador
 ×20 = 180 execuções, 0 falhas.
-**Pendente:** `--tag`. (Feitos em 2026-12-17: taxa de instabilidade agregada, `run.json` + `-Pcraftai.replay=<run-id>`;
-o pacote de evidências por falha já vai no relatório.)
+Feitos em 2026-12-17: taxa de instabilidade agregada, `run.json` + `-Pcraftai.replay=<run-id>`, pacote de evidências
+por falha no relatório, contador de falhas consecutivas e `-Pcraftai.tags=gui,!lento` (filtra pelo campo `tags` dos
+cenários: com nomes positivos, só os que têm ao menos um; `!tag` exclui).
 
 ## Execução em CI (exemplo conceitual, GitHub Actions)
 ```yaml
