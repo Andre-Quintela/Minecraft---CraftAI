@@ -25,7 +25,7 @@ Somente estas asserções podem reprovar regressão ([[ADR-013 IA Não Reprova R
 
 ## Estado (2026-12-16)
 Todas as famílias de F2 implementadas em `Conditions` (ponte), com a mesma forma em `check_conditions`, `wait_until` e
-cenários: `block`, `inventory`, `energy`, `fluid` (mB), `entities`, `nbt` (caminho `a.b[0].c`) e `logs`; temporais
+cenários: `block`, `inventory`, `energy`, `fluid` (mB), `entities`, `nbt` (caminho `a.b[0].c`), `logs`, `gui` e `inspector` (campo nomeado registrado pelo mod, `field: a.b`, igualdade com número/texto/booleano ou faixa numérica); temporais
 `assert_eventually`, `assert_never` e `stable`. Desde 2026-12-17 também `gui` (menu aberto por `gui_open`):
 `{gui: {open?, type?, slot? | carried: true | data: i, item?, empty?, N}}` — a parte de servidor da família
 "Cliente / GUI" de F3 (o valor exibido na tela do cliente continua pendente). "Campo de inspetor" fica para a API de inspetores (F4).

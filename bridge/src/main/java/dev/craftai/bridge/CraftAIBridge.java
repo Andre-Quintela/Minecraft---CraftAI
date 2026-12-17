@@ -37,6 +37,8 @@ public class CraftAIBridge {
             return server == null ? -1 : server.overworld().getGameTime();
         });
         ScenarioTests.init(modBus);
+        // Inspetores semânticos registrados pelos mods por IMC (EP-19).
+        modBus.addListener(net.neoforged.fml.event.lifecycle.InterModProcessEvent.class, Inspectors::process);
         NeoForge.EVENT_BUS.addListener(ServerStartedEvent.class, e -> {
             ArenaCapture.loadFromDisk(e.getServer());
             ScenarioTests.ensureArenaTemplates(e.getServer());

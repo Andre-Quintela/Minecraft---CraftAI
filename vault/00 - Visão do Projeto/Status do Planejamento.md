@@ -49,8 +49,9 @@ Nota viva: registra o estado das decisões, das dúvidas em aberto e dos critér
 - [x] Protocolo da ponte → [[ADR-023 Protocolo JSON-RPC sobre WebSocket]] (aceito em 2026-12-16)
 - [x] Formato dos cenários → [[ADR-024 Cenários em YAML com JSON Schema]] (aceito em 2026-12-16)
 - [x] Captura de arena → [[ADR-025 Captura de Arena a partir da Exploração]] (aceito em 2026-12-16)
+- [x] Inspetores por IMC sem dependência → [[ADR-026 Inspetores por IMC sem Dependência]] (aceito em 2026-12-17)
 - [ ] Nome final do produto, com checagem de conflitos em Modrinth, CurseForge e GitHub (F4)
-- [ ] Qual mod de terceiros usar na validação antes da 1.0 (R-10)
+- [ ] Qual mod de terceiros usar na validação antes da 1.0 (R-10) — candidato: MysticRealm, do usuário (já configurado com o CraftAI em 2026-12-17)
 
 ## Dúvidas em aberto
 - [ ] Exemplos reais de bugs do usuário (não fornecidos; enriqueceriam [[Casos de Uso]]).

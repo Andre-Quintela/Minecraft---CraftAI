@@ -81,6 +81,7 @@ steps:
 | `gui_button` | **id**, accepted (bool esperado) | instantâneo |
 | `gui_close` | — (`- gui_close:`) | instantâneo |
 | `reload` | **pos** — recria o block entity a partir do NBT salvo (descarregar/recarregar o chunk; persistência) | instantâneo |
+| `inspector_action` | **pos**, **action**, args (objeto) — ação registrada pelo mod no inspetor ([[ADR-026 Inspetores por IMC sem Dependência]]) | instantâneo |
 | `wait` | **ticks** (ou `wait: 5`) | N ticks |
 | `assert` | condição ou lista de condições | instantâneo |
 | `assert_eventually` | **within_ticks**, **that** | até passar (falha no limite) |
@@ -90,7 +91,7 @@ steps:
 | `screenshot` | name, from, look_at (só no cliente; ignorado no servidor) | — |
 | `note` | texto (documentação) | — |
 
-Condições: as famílias de [[Asserções Tipadas]] (`block`, `inventory`, `energy`, `fluid`, `entities`, `nbt`, `logs`, `gui`), com
+Condições: as famílias de [[Asserções Tipadas]] (`block`, `inventory`, `energy`, `fluid`, `entities`, `nbt`, `logs`, `gui`, `inspector`), com
 `equals | min | max | less_than | greater_than` e `not: true`. Na falha, o relatório traz **esperado × obtido**.
 
 ## Semântica de tempo

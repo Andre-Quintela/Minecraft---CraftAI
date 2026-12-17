@@ -3,7 +3,7 @@ tipo: moc
 status: vivo
 tags: [craftai, tipo/moc, tipo/adr]
 criado: 2026-12-16
-atualizado: 2026-12-16
+atualizado: 2026-12-17
 relacionados: ["[[Status do Planejamento]]", "[[Template ADR]]"]
 ---
 
@@ -39,6 +39,7 @@ Os ADRs são a **fonte da verdade** das decisões. As outras notas linkam para e
 | [[ADR-023 Protocolo JSON-RPC sobre WebSocket]] | Protocolo | D40 |
 | [[ADR-024 Cenários em YAML com JSON Schema]] | Testes | D41 |
 | [[ADR-025 Captura de Arena a partir da Exploração]] | Testes | D42 |
+| [[ADR-026 Inspetores por IMC sem Dependência]] | Integração | — |
 
 ## Propostos (a validar)
 Nenhum no momento.

@@ -177,6 +177,30 @@ public class CrusherBlockEntity extends BlockEntity implements net.minecraft.wor
         return progress;
     }
 
+    /** Estado lógico atual (mesmas regras do serverTick): idle, blocked, no_energy ou processing. */
+    public String status() {
+        ItemResource input = items.getResource(INPUT);
+        Item result = input.isEmpty() ? null : CrusherRecipes.resultFor(input.getItem());
+        if (result == null) return "idle";
+        if (!canAcceptOutput(result)) return "blocked";
+        if (!BugFlags.FREE_ENERGY.on() && energy.getAmountAsInt() < ENERGY_PER_TICK) return "no_energy";
+        return "processing";
+    }
+
+    /** Pó que a entrada atual produz, ou null. */
+    public Item currentResult() {
+        ItemResource input = items.getResource(INPUT);
+        return input.isEmpty() ? null : CrusherRecipes.resultFor(input.getItem());
+    }
+
+    /** Só para testes (ação de inspetor): pula o progresso para um valor dentro do ciclo. */
+    public void debugSetProgress(int value) {
+        if (value < 0 || value >= processTicks()) {
+            throw new IllegalArgumentException("progresso deve estar em [0, " + (processTicks() - 1) + "]");
+        }
+        setProgress(value);
+    }
+
     @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);

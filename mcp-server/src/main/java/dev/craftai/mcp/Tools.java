@@ -111,7 +111,9 @@ final class Tools {
                         prop("dimension", "string", DIM_HELP, null))));
         tools.add(forward("inspect", Methods.INSPECT,
                 "Visão consolidada de um bloco: blockstate, block entity, capabilities de itens (slots não vazios), "
-                        + "energia (quantidade/capacidade) e fluidos, mais o NBT resumido. Ponto de partida para validar máquinas.",
+                        + "energia (quantidade/capacidade) e fluidos, mais o NBT resumido. Se o mod registrou um inspetor, traz "
+                        + "'inspector' com campos nomeados (progress, recipe...) e as ações aceitas por inspector_action. Ponto de "
+                        + "partida para validar máquinas.",
                 schema(pos("pos"), prop("side", "string", SIDE_HELP, null),
                         prop("includeNbt", "boolean", "Incluir NBT (padrão true)", null),
                         prop("dimension", "string", DIM_HELP, null)), "pos"));
@@ -169,6 +171,13 @@ final class Tools {
                         + "descarta a instância e cria outra a partir dele. Depois, inspect mostra o que sobreviveu (itens, energia, "
                         + "progresso). Mesmo que o passo de cenário 'reload'.",
                 schema(pos("pos"), prop("dimension", "string", DIM_HELP, null)), "pos"));
+        tools.add(forward("inspector_action", Methods.INSPECTOR_ACTION,
+                "Executa uma ação registrada pelo mod no inspetor do block entity em pos (as ações disponíveis aparecem em "
+                        + "inspect.inspector.actions), com argumentos opcionais. Retorna o resultado e os campos depois da ação. "
+                        + "Mesmo que o passo de cenário 'inspector_action'.",
+                schema(pos("pos"), prop("action", "string", "Nome da ação (ver inspect)", null),
+                        Map.entry("args", Map.of("type", "object", "description", "Argumentos da ação, ex.: {\"value\": 150}")),
+                        prop("dimension", "string", DIM_HELP, null)), "pos", "action"));
         tools.add(forward("gui_open", Methods.MENU_OPEN,
                 "GUI semântica: abre o menu (AbstractContainerMenu) de um bloco para um jogador simulado dedicado, com o "
                         + "inventário semeado opcionalmente. Primeiro tenta o clique direito real com a mão vazia (código do mod); "
@@ -591,7 +600,8 @@ final class Tools {
             + "{fluid:{pos,side?,tank?,fluid?,empty?,N}} (mB) | "
             + "{entities:{from,to | pos,radius?, type?, item?, N}} (padrão ≥1) | {nbt:{pos,path:'a.b[0].c',equals?|N}} | "
             + "{logs:{level?:ERROR|WARN, regex?, N}} (padrão: nenhum) | "
-            + "{gui:{open?, type?, slot?|carried:true|data:i, item?, empty?, N}} (menu aberto por gui_open). "
+            + "{gui:{open?, type?, slot?|carried:true|data:i, item?, empty?, N}} (menu aberto por gui_open) | "
+            + "{inspector:{pos, field:'progress'|'a.b', equals?(número/texto/booleano)|N}} (campos do inspetor do mod, ver inspect). "
             + "N = equals|min|max|less_than|greater_than. "
             + "\"not\": true inverte. Posições absolutas (ou relativas a 'origin').";
 

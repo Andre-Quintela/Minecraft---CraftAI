@@ -89,6 +89,7 @@ Em `example-mod/src/craftai/scenarios/crusher/` (rodam com `./gradlew :example-m
 | `input_empty.yaml` | R5 | — |
 | `gui.yaml` | R11 | `gui_accepts_any` |
 | `persistence.yaml` | R8 | `progress_not_saved` |
+| `inspector.yaml` | R1, R3 (pelo inspetor do mod) | `single_output`, `free_energy`, `no_tick` |
 
 R8 é coberta pelo passo `reload`, que recria o block entity a partir do NBT salvo (equivale a descarregar e recarregar
 o chunk, sem reiniciar o jogo).

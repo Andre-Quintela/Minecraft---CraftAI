@@ -37,6 +37,9 @@ Você conduz a validação; o CraftAI executa, observa e mede. Você não precis
    traz `sync.inSync` (o cliente mostra o mesmo que o servidor calcula).
 6. Persistência (o que é salvo no NBT): `block_reload {pos}` recria o block entity a partir do NBT salvo; inspecione
    antes e depois (no cenário, passo `reload`).
+   Se `inspect` trouxer `inspector`, prefira esses campos nomeados (`status`, `progress`...) ao NBT cru: nas condições,
+   `{inspector: {pos, field, equals | min | max}}`; ações de teste do mod com `inspector_action {pos, action, args}`
+   (passo de cenário homônimo). Sem inspetor? Sugira ao usuário registrar um (guia `docs/inspetores.md` do CraftAI).
 7. Use `command_run` só quando não houver ferramenta tipada.
 
 Dicas:

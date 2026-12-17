@@ -55,7 +55,7 @@ import net.neoforged.neoforge.transfer.item.ItemResource;
  * Posições são relativas a {@code origin} (arena de cenário) ou absolutas quando origin = (0,0,0).
  */
 final class Conditions {
-    static final List<String> FAMILIES = List.of("block", "inventory", "energy", "fluid", "entities", "nbt", "logs", "gui");
+    static final List<String> FAMILIES = List.of("block", "inventory", "energy", "fluid", "entities", "nbt", "logs", "gui", "inspector");
 
     record Result(boolean passed, String kind, JsonElement expected, JsonElement actual, String message) {
         JsonObject toJson() {
@@ -93,6 +93,7 @@ final class Conditions {
             case "nbt" -> nbt(level, c, origin);
             case "logs" -> logs(c, logsAfterSeq);
             case "gui" -> gui(c, gui);
+            case "inspector" -> inspector(level, c, origin);
             default -> throw invalid("Família desconhecida: " + family);
         };
         if (Json.bool(cond, "not", false)) {
@@ -304,6 +305,40 @@ final class Conditions {
             passed = true; // só existência
         }
         return new Result(passed, "nbt", expected, actual, null);
+    }
+
+    /** Campo de inspetor registrado pelo mod (EP-19): número (N) ou igualdade com texto/booleano. */
+    private static Result inspector(ServerLevel level, JsonObject c, BlockPos origin) {
+        BlockPos pos = pos(c, "pos", origin);
+        BlockEntity be = level.getBlockEntity(pos);
+        if (be == null) return new Result(false, "inspector", null, null, "Não há block entity em " + pos.toShortString() + ".");
+        if (Inspectors.of(be) == null) {
+            return new Result(false, "inspector", null, null, "Nenhum inspetor registrado para "
+                    + BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(be.getType()) + " (o mod registra por IMC; ver docs/inspetores.md).");
+        }
+        String field = Json.requireStr(c, "field");
+        JsonElement v = Inspectors.field(be, field);
+        JsonObject expected = Json.obj("field", field);
+        JsonObject actual = Json.obj("field", field);
+        if (v == null) {
+            actual.addProperty("missing", true);
+            for (String k : NUMBER_KEYS) if (c.has(k)) expected.add(k, c.get(k));
+            return new Result(false, "inspector", expected, actual, null);
+        }
+        actual.add("value", v);
+        boolean textEquals = c.has("equals") && c.get("equals").isJsonPrimitive() && !c.getAsJsonPrimitive("equals").isNumber();
+        if (!textEquals && hasNumber(c)) {
+            if (!v.isJsonPrimitive() || !v.getAsJsonPrimitive().isNumber()) {
+                return new Result(false, "inspector", expected, actual, "O campo '" + field + "' não é numérico.");
+            }
+            return new Result(matchNumber(c, v.getAsDouble(), expected), "inspector", expected, actual, null);
+        }
+        if (c.has("equals")) {
+            expected.add("equals", c.get("equals"));
+            String got = v.isJsonPrimitive() ? v.getAsString() : v.toString();
+            return new Result(got.equals(c.get("equals").getAsString()), "inspector", expected, actual, null);
+        }
+        return new Result(true, "inspector", expected, actual, null); // só existência
     }
 
     /** Caminho simples: {@code a.b[2].c}. */

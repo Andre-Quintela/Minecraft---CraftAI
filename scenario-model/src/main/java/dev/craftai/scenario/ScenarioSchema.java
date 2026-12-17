@@ -118,6 +118,7 @@ public final class ScenarioSchema {
         if (BOOL_FIELDS.contains(name)) return obj("type", "boolean");
         return switch (name) {
             case "that" -> ref("conditions");
+            case "args" -> obj("type", "object", "description", "Argumentos da ação do inspetor");
             case "side" -> obj("enum", strings(ScenarioFormat.SIDES));
             case "face" -> obj("enum", strings(ScenarioFormat.SIDES.subList(0, 6)));
             case "mode" -> obj("enum", strings(ScenarioFormat.GUI_CLICK_MODES));
@@ -141,19 +142,21 @@ public final class ScenarioSchema {
                 props.add(f, switch (f) {
                     case "properties" -> obj("type", "object", "additionalProperties", obj("type", "string"));
                     case "level" -> obj("enum", strings(List.of("ERROR", "WARN")));
-                    case "type", "item", "is", "path", "regex", "fluid" -> obj("type", "string");
+                    case "type", "item", "is", "path", "regex", "fluid", "field" -> obj("type", "string");
                     case "radius" -> ref("number");
                     default -> fieldSchema(f);
                 });
             }
             if (!family.equals("block")) {
                 for (String k : ScenarioFormat.NUMBER_KEYS) {
-                    props.add(k, family.equals("nbt") && k.equals("equals") ? obj("type", List.of("number", "string")) : ref("number"));
+                    props.add(k, family.equals("nbt") && k.equals("equals") ? obj("type", List.of("number", "string"))
+                            : family.equals("inspector") && k.equals("equals") ? obj("type", List.of("number", "string", "boolean")) : ref("number"));
                 }
             }
             JsonObject body = obj("type", "object", "properties", props, "additionalProperties", false);
             boolean needsPos = !family.equals("logs") && !family.equals("entities") && !family.equals("gui");
-            if (needsPos) body.add("required", strings(family.equals("nbt") ? List.of("pos", "path") : List.of("pos")));
+            if (needsPos) body.add("required", strings(family.equals("nbt") ? List.of("pos", "path")
+                    : family.equals("inspector") ? List.of("pos", "field") : List.of("pos")));
             JsonObject p = new JsonObject();
             p.add(family, body);
             p.add("not", obj("type", "boolean"));

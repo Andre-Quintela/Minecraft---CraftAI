@@ -3,7 +3,7 @@ tipo: integracao
 status: aceito
 tags: [craftai, tipo/integracao]
 criado: 2026-12-16
-atualizado: 2026-12-16
+atualizado: 2026-12-17
 relacionados: ["[[EP-19 API Pública de Inspetores]]", "[[Descoberta e Ferramentas Dinâmicas]]"]
 ---
 
@@ -18,7 +18,11 @@ Como o CraftAI entende máquinas que ele não conhece.
 | 2. **NBT/dados do block entity** | Serialização do block entity | Tudo, mas cru e instável | Nenhum |
 | 3. **Inspetores semânticos** | API do CraftAI: o mod registra campos nomeados ("progress", "recipe") e ações ("start", "setMode") | Exato e estável | Baixo (opcional) |
 
-## API de inspetores (esboço; pública só na F4)
+## API de inspetores
+**Implementada por IMC, sem dependência de compilação** ([[ADR-026 Inspetores por IMC sem Dependência]], aceito); guia
+para autores em `docs/inspetores.md`. O esboço original, mantido abaixo por histórico, previa uma API Java:
+
+### Esboço original (substituído pelo contrato IMC)
 ```java
 // Conceitual — não é contrato final
 CraftAIInspectors.register(MyBlockEntities.CRUSHER, be -> Inspection.builder()

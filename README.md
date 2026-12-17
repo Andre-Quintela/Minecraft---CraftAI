@@ -65,7 +65,7 @@ Em outro repositório: `./gradlew craftaiInstallLocal` aqui, depois plugin `dev.
 |---|---|
 | Instâncias | `instance_start` (client/server, `systemProperties`, `resetWorld`), `instance_status`, `instance_stop`, `instance_restart`, `instance_logs` |
 | Mundo | `world_get_blocks`, `world_set_blocks`, `world_get_entities` |
-| Inspeção | `inspect` (blockstate + capabilities de itens/energia/fluidos + NBT) |
+| Inspeção | `inspect` (blockstate + capabilities de itens/energia/fluidos + NBT + campos do inspetor do mod), `inspector_action` (ações registradas pelo mod; ver [docs/inspetores.md](docs/inspetores.md)) |
 | Capabilities | `inventory_insert`, `inventory_extract`, `energy_insert`, `energy_extract` |
 | Jogador | `player_use`, `player_break` (FakePlayer, com item/ferramenta na mão) |
 | Persistência | `block_reload` (recria o block entity a partir do NBT salvo; passo `reload` nos cenários) |

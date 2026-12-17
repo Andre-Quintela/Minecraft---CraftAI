@@ -1,0 +1,28 @@
+# Estado lógico e progresso pelo inspetor semântico do mod (EP-19), em vez de NBT cru.
+craftai: 1
+id: craftai_example:crusher/inspector
+title: Estado e progresso pelo inspetor
+spec: docs/features/crusher.md
+covers: [R1, R3]
+tags: [inspector]
+arena: { size: [5, 3, 5] }
+timeout_ticks: 200
+setup:
+  - set_block: { pos: [2, 1, 2], block: craftai_example:crusher }
+steps:
+  - assert: { inspector: { pos: [2, 1, 2], field: status, equals: idle } }
+  - insert: { pos: [2, 1, 2], item: minecraft:raw_iron, count: 1, expect: 1 }
+  - assert:
+      - { inspector: { pos: [2, 1, 2], field: status, equals: no_energy } }
+      - { inspector: { pos: [2, 1, 2], field: result, equals: "craftai_example:iron_dust" } }
+  - energy_insert: { pos: [2, 1, 2], amount: 1000, expect: 1000 }
+  - wait: 10
+  - assert:
+      - { inspector: { pos: [2, 1, 2], field: status, equals: processing } }
+      - { inspector: { pos: [2, 1, 2], field: progress, min: 9, max: 11 } }
+  # Pula para o fim do ciclo: o próximo tick consome a entrada e produz 2 pós (R1), sem esperar 200 ticks.
+  - inspector_action: { pos: [2, 1, 2], action: set_progress, args: { value: 199 } }
+  - wait: 2
+  - assert:
+      - { inventory: { pos: [2, 1, 2], slot: 1, item: craftai_example:iron_dust, equals: 2 } }
+      - { inspector: { pos: [2, 1, 2], field: status, equals: idle } }

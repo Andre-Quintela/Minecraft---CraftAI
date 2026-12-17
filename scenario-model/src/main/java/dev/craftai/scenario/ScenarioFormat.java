@@ -30,6 +30,7 @@ public final class ScenarioFormat {
             Map.entry("gui_button", List.of("!id", "accepted")),
             Map.entry("gui_close", List.of()),
             Map.entry("reload", List.of("!pos")),
+            Map.entry("inspector_action", List.of("!pos", "!action", "args")),
             Map.entry("wait", List.of("!ticks")),
             Map.entry("assert", List.of()),
             Map.entry("assert_eventually", List.of("!within_ticks", "!that")),
@@ -39,17 +40,18 @@ public final class ScenarioFormat {
             Map.entry("screenshot", List.of("name", "from", "look_at")),
             Map.entry("note", List.of()));
 
-    public static final List<String> CONDITION_FAMILIES = List.of("block", "inventory", "energy", "fluid", "entities", "nbt", "logs", "gui");
+    public static final List<String> CONDITION_FAMILIES = List.of("block", "inventory", "energy", "fluid", "entities", "nbt", "logs", "gui", "inspector");
     /** Campos de cada família de condição (além de NUMBER_KEYS, aceitos em todas exceto block). */
-    public static final Map<String, List<String>> CONDITION_FIELDS = Map.of(
-            "block", List.of("pos", "is", "properties", "air"),
-            "inventory", List.of("pos", "side", "slot", "item", "empty"),
-            "energy", List.of("pos", "side"),
-            "fluid", List.of("pos", "side", "tank", "fluid", "empty"),
-            "entities", List.of("pos", "radius", "from", "to", "type", "item"),
-            "nbt", List.of("pos", "path", "missing"),
-            "logs", List.of("level", "regex"),
-            "gui", List.of("open", "type", "slot", "carried", "data", "item", "empty"));
+    public static final Map<String, List<String>> CONDITION_FIELDS = Map.ofEntries(
+            Map.entry("inspector", List.of("pos", "field")),
+            Map.entry("block", List.of("pos", "is", "properties", "air")),
+            Map.entry("inventory", List.of("pos", "side", "slot", "item", "empty")),
+            Map.entry("energy", List.of("pos", "side")),
+            Map.entry("fluid", List.of("pos", "side", "tank", "fluid", "empty")),
+            Map.entry("entities", List.of("pos", "radius", "from", "to", "type", "item")),
+            Map.entry("nbt", List.of("pos", "path", "missing")),
+            Map.entry("logs", List.of("level", "regex")),
+            Map.entry("gui", List.of("open", "type", "slot", "carried", "data", "item", "empty")));
 
     public static final List<String> GUI_CLICK_MODES = List.of("pickup", "quick_move", "swap", "throw", "pickup_all", "clone", "quick_craft");
     public static final List<String> NUMBER_KEYS = List.of("equals", "min", "max", "less_than", "greater_than");

@@ -94,6 +94,13 @@ final class ServerOps {
             requireLoaded(level, pos);
             return reloadBlockEntity(level, pos);
         });
+        on(endpoint, Methods.INSPECTOR_ACTION, (server, p) -> {
+            ServerLevel level = level(server, p);
+            BlockPos pos = blockPos(Json.requirePos(p, "pos"));
+            requireLoaded(level, pos);
+            return inspectorAction(level, pos, Json.requireStr(p, "action"),
+                    p.has("args") && p.get("args").isJsonObject() ? p.getAsJsonObject("args") : null);
+        });
         on(endpoint, Methods.MENU_OPEN, (server, p) -> MenuOps.open(level(server, p), p));
         endpoint.register(Methods.MENU_STATE, p -> game.onServer(server -> MenuOps.state(level(server, p), p))
                 .thenCompose(st -> {
@@ -241,6 +248,21 @@ final class ServerOps {
 
     // ------------------------------------------------------------------ inspeção e capabilities
 
+    /** Executa uma ação de inspetor (EP-19) e devolve o resultado e os campos depois dela. */
+    static JsonObject inspectorAction(ServerLevel level, BlockPos pos, String action, JsonObject args) {
+        BlockEntity be = level.getBlockEntity(pos);
+        if (be == null) throw new RpcException(ErrorCode.INVALID_ARGUMENT, "Não há block entity em " + pos.toShortString() + ".");
+        JsonElement result = Inspectors.action(be, action, args);
+        JsonObject out = Json.obj("action", action, "result", result);
+        Inspectors.Inspector in = Inspectors.of(be);
+        try {
+            out.add("fields", Inspectors.fields(in, be));
+        } catch (RuntimeException e) {
+            out.addProperty("fieldsError", e.getClass().getSimpleName() + ": " + e.getMessage());
+        }
+        return out;
+    }
+
     private JsonElement inspect(MinecraftServer server, JsonObject p) {
         ServerLevel level = level(server, p);
         BlockPos pos = blockPos(Json.requirePos(p, "pos"));
@@ -282,6 +304,8 @@ final class ServerOps {
             caps.add("fluids", Json.obj("tanks", fluids.size(), "contents", tanks));
         }
         out.add("capabilities", caps);
+        JsonObject inspector = Inspectors.describe(be);
+        if (inspector != null) out.add("inspector", inspector);
         if (be != null && Json.bool(p, "includeNbt", true)) out.addProperty("nbt", nbt(be, server));
         return out;
     }

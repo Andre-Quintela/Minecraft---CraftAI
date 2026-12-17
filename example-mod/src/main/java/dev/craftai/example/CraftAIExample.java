@@ -22,6 +22,8 @@ public final class CraftAIExample {
     public CraftAIExample(IEventBus modBus) {
         ModContent.register(modBus);
         modBus.addListener(CraftAIExample::registerCapabilities);
+        // Inspetor semântico para o CraftAI, por IMC (sem dependência de compilação; ignorado sem a ponte).
+        modBus.addListener(net.neoforged.fml.event.lifecycle.InterModEnqueueEvent.class, CraftAIInspectors::enqueue);
         if (!BugFlags.active().isEmpty()) {
             LOG.warn("Bugs plantados ativos: {}", BugFlags.active());
         }

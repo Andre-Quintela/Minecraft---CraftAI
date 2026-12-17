@@ -189,6 +189,8 @@ final class ScenarioExecution {
             }
             case "gui_close" -> done(s, gui.close());
             case "reload" -> done(s, ServerOps.reloadBlockEntity(level, pos(b, "pos")));
+            case "inspector_action" -> done(s, ServerOps.inspectorAction(level, pos(b, "pos"), Json.requireStr(b, "action"),
+                    b.has("args") && b.get("args").isJsonObject() ? b.getAsJsonObject("args") : null));
             case "break" -> {
                 BlockPos p = pos(b, "pos");
                 FakePlayer fp = ServerOps.preparePlayer(level, p, Direction.UP, b);

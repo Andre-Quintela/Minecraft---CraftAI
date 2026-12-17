@@ -547,6 +547,53 @@
             }
           },
           "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "inspector"
+          ],
+          "properties": {
+            "inspector": {
+              "type": "object",
+              "properties": {
+                "pos": {
+                  "$ref": "#/$defs/pos"
+                },
+                "field": {
+                  "type": "string"
+                },
+                "equals": {
+                  "type": [
+                    "number",
+                    "string",
+                    "boolean"
+                  ]
+                },
+                "min": {
+                  "$ref": "#/$defs/number"
+                },
+                "max": {
+                  "$ref": "#/$defs/number"
+                },
+                "less_than": {
+                  "$ref": "#/$defs/number"
+                },
+                "greater_than": {
+                  "$ref": "#/$defs/number"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "pos",
+                "field"
+              ]
+            },
+            "not": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
         }
       ],
       "description": "Condição tipada: exatamente uma família; \"not\": true inverte"
@@ -841,6 +888,26 @@
         "item"
       ]
     },
+    "step_inspector_action": {
+      "type": "object",
+      "properties": {
+        "pos": {
+          "$ref": "#/$defs/pos"
+        },
+        "action": {
+          "type": "string"
+        },
+        "args": {
+          "type": "object",
+          "description": "Argumentos da ação do inspetor"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "pos",
+        "action"
+      ]
+    },
     "step_note": {
       "type": "string"
     },
@@ -1126,6 +1193,18 @@
           "properties": {
             "insert": {
               "$ref": "#/$defs/step_insert"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "inspector_action"
+          ],
+          "properties": {
+            "inspector_action": {
+              "$ref": "#/$defs/step_inspector_action"
             }
           },
           "additionalProperties": false

@@ -260,9 +260,10 @@ public final class ScenarioCompiler {
         for (String k : List.of("count", "slot", "amount", "expect", "ticks", "within_ticks", "for_ticks")) {
             if (o.has(k) && !isIntOrVar(o.get(k))) problem(p + "." + k, "Deve ser inteiro.");
         }
-        for (String k : List.of("block", "item", "name")) {
+        for (String k : List.of("block", "item", "name", "action")) {
             if (o.has(k) && !isString(o.get(k))) problem(p + "." + k, "Deve ser texto.");
         }
+        if (o.has("args") && !o.get("args").isJsonObject()) problem(p + ".args", "Deve ser um objeto (argumentos da ação).");
         if (o.has("side") && (!isString(o.get("side")) || !ScenarioFormat.SIDES.contains(o.get("side").getAsString()))) {
             problem(p + ".side", "Lado inválido. Use " + ScenarioFormat.SIDES);
         }
@@ -337,7 +338,7 @@ public final class ScenarioCompiler {
             if (c.has(k) && !isIntArrayOrVar(c.get(k))) problem(fp + "." + k, "Deve ser [x, y, z].");
         }
         for (String k : ScenarioFormat.NUMBER_KEYS) {
-            if (c.has(k) && !(isNumberOrVar(c.get(k)) || (family.equals("nbt") && k.equals("equals")))) problem(fp + "." + k, "Deve ser numérico.");
+            if (c.has(k) && !(isNumberOrVar(c.get(k)) || ((family.equals("nbt") || family.equals("inspector")) && k.equals("equals")))) problem(fp + "." + k, "Deve ser numérico.");
         }
         boolean needsPos = !family.equals("logs") && !family.equals("entities") && !family.equals("gui");
         if (needsPos && !c.has("pos")) problem(fp + ".pos", "Obrigatório.");
@@ -356,6 +357,7 @@ public final class ScenarioCompiler {
             if (c.has("data") && ScenarioFormat.NUMBER_KEYS.stream().noneMatch(c::has)) problem(fp, "gui.data exige equals/min/max/less_than/greater_than.");
         }
         if (family.equals("nbt") && !c.has("path")) problem(fp + ".path", "Obrigatório (ex.: items.stacks[0].count).");
+        if (family.equals("inspector") && !c.has("field")) problem(fp + ".field", "Obrigatório (campo do inspetor, ex.: progress).");
     }
 
     // ------------------------------------------------------------------ expansão de parâmetros
