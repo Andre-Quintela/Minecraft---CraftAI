@@ -35,9 +35,16 @@ Passos `gui_open`, `gui_click`, `gui_button {id, accepted?}`, `gui_close` e a fa
 Na falha, o pacote de evidências inclui o estado do menu. Exemplo: `example-mod/src/craftai/scenarios/crusher/gui.yaml`
 (R11 do triturador), que derruba o bug plantado `gui_accepts_any`.
 
+### Com o jogador real (2026-12-17)
+Numa instância `client` (singleplayer), `gui_open {as: player}` usa o jogador real do servidor integrado: ele é
+posicionado sobre o bloco e o clique direito real abre a tela no cliente (`openedVia: player_open`). `gui_click` e
+`gui_button` agem no menu do servidor e o vanilla sincroniza o cliente; `gui_state` inclui `sync` — comparação do
+menu do cliente (tipo, slots, cursor, data slots) com o do servidor, esperando a convergência ([[EP-17 Sincronização Cliente-Servidor]]).
+`screenshot {gui: true}` captura a tela aberta sem mover a câmera. Com `inventory`, o inventário do jogador real é
+substituído (mundo de teste); sem ele, fica como está.
+
 ### Ainda não
-- GUI no **cliente** com o jogador real (tela desenhada, screenshot da GUI) — fica para quando a ponte de cliente
-  operar telas; o desenho em si é escopo de golden image (F4).
+- Cenários de regressão com o jogador real (precisam de cliente no CI); o desenho da tela em si é escopo de golden image (F4).
 - Papéis de slot vêm só como `block`/`player`; papéis finos (input/output) dependem da API de inspetores (R-05).
 
 ## Modelo semântico (desenho original)

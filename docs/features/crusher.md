@@ -87,6 +87,8 @@ Em `example-mod/src/craftai/scenarios/crusher/` (rodam com `./gradlew :example-m
 | `break_drops.yaml` | R9 | — |
 | `input_empty.yaml` | R5 | — |
 | `gui.yaml` | R11 | `gui_accepts_any` |
+| `persistence.yaml` | R8 | `progress_not_saved` |
 
-R8 (persistência após recarregar o mundo) ainda não tem cenário: exige reinício, fora do alcance de um GameTest.
+R8 é coberta pelo passo `reload`, que recria o block entity a partir do NBT salvo (equivale a descarregar e recarregar
+o chunk, sem reiniciar o jogo).
 Validação exploratória via MCP em 2026-12-16 (R1–R7, R9 confirmadas).

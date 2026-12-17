@@ -178,6 +178,7 @@ final class ScenarioExecution {
                 done(s, r);
             }
             case "gui_close" -> done(s, gui.close());
+            case "reload" -> done(s, ServerOps.reloadBlockEntity(level, pos(b, "pos")));
             case "break" -> {
                 BlockPos p = pos(b, "pos");
                 FakePlayer fp = ServerOps.preparePlayer(level, p, Direction.UP, b);
@@ -390,6 +391,8 @@ final class ScenarioExecution {
         } catch (RuntimeException e) {
             evidence = Json.obj("error", "Falha ao coletar evidências: " + e);
         }
+        JsonArray hints = diagnose(s, detail, evidence);
+        if (!hints.isEmpty()) diagnosis = hints;
         if (gui.isOpen()) {
             try {
                 evidence.add("gui", gui.state(true));
@@ -401,6 +404,60 @@ final class ScenarioExecution {
     }
 
     private JsonObject evidence;
+    private JsonArray diagnosis;
+
+    /**
+     * Heurísticas determinísticas sobre a falha (vault: Diagnóstico e Pacote de Evidências). São pistas para o agente,
+     * não veredito: exceção nos logs, valor parcial (obtido entre 0 e o esperado), alvo sem capability (setup).
+     */
+    private static JsonArray diagnose(Step s, JsonArray results, JsonObject evidence) {
+        JsonArray out = new JsonArray();
+        if (evidence != null && evidence.has("logs")) {
+            for (JsonElement e : evidence.getAsJsonArray("logs")) {
+                JsonObject l = e.getAsJsonObject();
+                if (l.has("exception") || "ERROR".equals(Json.str(l, "level", ""))) {
+                    out.add(Json.obj("kind", "exception", "message", "Erro/exceção no log durante o cenário: "
+                            + Json.str(l, "logger", "?") + ": " + trunc(Json.str(l, "message", ""), 200)
+                            + " — provável causa; veja evidence.logs."));
+                    break;
+                }
+            }
+        }
+        if (results != null) {
+            for (JsonElement e : results) {
+                JsonObject r = e.getAsJsonObject();
+                if (Json.bool(r, "passed", true)) continue;
+                String msg = Json.str(r, "message", "");
+                if (msg.contains("não expõe capability") || msg.startsWith("Não há block entity")) {
+                    out.add(Json.obj("kind", "setup", "message", "Alvo ausente ou trocado (" + msg + "): parece problema de setup "
+                            + "(posição/bloco do cenário), não de lógica do mod."));
+                    continue;
+                }
+                JsonObject exp = r.has("expected") && r.get("expected").isJsonObject() ? r.getAsJsonObject("expected") : null;
+                JsonObject act = r.has("actual") && r.get("actual").isJsonObject() ? r.getAsJsonObject("actual") : null;
+                if (exp == null || act == null || !exp.has("equals") || !exp.get("equals").isJsonPrimitive()
+                        || !exp.getAsJsonPrimitive("equals").isNumber()) continue;
+                Double got = act.has("count") ? (Double) act.get("count").getAsDouble()
+                        : act.has("amount") ? (Double) act.get("amount").getAsDouble()
+                        : act.has("value") && act.get("value").isJsonPrimitive() && act.getAsJsonPrimitive("value").isNumber()
+                        ? (Double) act.get("value").getAsDouble() : null;
+                double want = exp.get("equals").getAsDouble();
+                if (got != null && got > 0 && got < want) {
+                    out.add(Json.obj("kind", "partial", "message", Json.str(r, "kind", "?") + ": obtido " + fmt(got) + " de "
+                            + fmt(want) + " esperado(s) — falha parcial (a lógica rodou, mas com quantidade/valor errado)."));
+                }
+            }
+        }
+        if (s != null && s.action.equals("assert_eventually") && out.isEmpty()) {
+            out.add(Json.obj("kind", "timing", "message", "A condição não ocorreu dentro do prazo: confira se a máquina "
+                    + "chegou a processar (energia, entrada) ou se o prazo do cenário é curto demais."));
+        }
+        return out;
+    }
+
+    private static String fmt(double v) {
+        return v == Math.rint(v) ? String.valueOf((long) v) : String.valueOf(v);
+    }
     private static final int EVIDENCE_MAX_BLOCKS = 200;
     private static final int EVIDENCE_MAX_LOGS = 30;
     private static final int EVIDENCE_MAX_ENTITIES = 50;
@@ -483,6 +540,7 @@ final class ScenarioExecution {
         if (scenario.has("covers")) o.add("covers", scenario.get("covers"));
         if (failure != null) o.add("failedStep", failure);
         if (evidence != null) o.add("evidence", evidence);
+        if (diagnosis != null) o.add("diagnosis", diagnosis);
         o.addProperty("stepsTotal", steps.size());
         o.add("steps", results);
         return o;

@@ -59,6 +59,12 @@ public abstract class GameAccess {
         return server != null && server.isRunning();
     }
 
+    /** Compara o menu aberto no cliente com o estado do servidor (EP-17). Só no cliente. */
+    public CompletableFuture<com.google.gson.JsonObject> clientMenuSync(com.google.gson.JsonObject serverState, long timeoutMs) {
+        return CompletableFuture.failedFuture(new RpcException(ErrorCode.NOT_READY,
+                "Comparação com o cliente indisponível: esta instância é um servidor dedicado."));
+    }
+
     /** Executa na render thread (somente no cliente). */
     public <T> CompletableFuture<T> onClient(Supplier<T> action) {
         return CompletableFuture.failedFuture(new RpcException(ErrorCode.NOT_READY,

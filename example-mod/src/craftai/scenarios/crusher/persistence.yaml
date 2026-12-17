@@ -1,0 +1,31 @@
+# Spec: docs/features/crusher.md — R8 (itens, energia e progresso sobrevivem a descarregar/recarregar)
+craftai: 1
+id: craftai_example:crusher/persistence
+title: Itens, energia e progresso sobrevivem ao recarregamento do block entity
+spec: docs/features/crusher.md
+covers: [R8]
+arena: { size: [3, 3, 3] }
+timeout_ticks: 300
+setup:
+  - set_block: { pos: [1, 1, 1], block: craftai_example:crusher }
+steps:
+  - energy_insert: { pos: [1, 1, 1], amount: 1000, expect: 1000 }
+  - energy_insert: { pos: [1, 1, 1], amount: 1000, expect: 1000 }
+  - energy_insert: { pos: [1, 1, 1], amount: 1000, expect: 1000 }
+  - energy_insert: { pos: [1, 1, 1], amount: 1000, expect: 1000 }
+  - energy_insert: { pos: [1, 1, 1], amount: 1000, expect: 1000 }
+  - insert: { pos: [1, 1, 1], item: minecraft:raw_iron, count: 2, expect: 2 }
+  - wait: 100
+  - assert:
+      - { nbt: { pos: [1, 1, 1], path: progress, min: 90, max: 110 } }
+  # Simula descarregar e recarregar o chunk: o block entity é recriado só a partir do NBT salvo.
+  - reload: { pos: [1, 1, 1] }
+  - assert:
+      - { nbt: { pos: [1, 1, 1], path: progress, min: 90, max: 110 } }
+      - { inventory: { pos: [1, 1, 1], slot: 0, item: minecraft:raw_iron, equals: 2 } }
+      - { energy: { pos: [1, 1, 1], min: 2900, max: 3100 } }
+  # O ciclo continua de onde parou: termina em ~100 ticks, não em 200.
+  - assert_eventually:
+      within_ticks: 115
+      that: { inventory: { pos: [1, 1, 1], slot: 1, item: craftai_example:iron_dust, equals: 2 } }
+  - assert: { logs: { level: ERROR } }

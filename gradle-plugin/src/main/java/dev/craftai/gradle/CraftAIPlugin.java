@@ -38,7 +38,7 @@ public class CraftAIPlugin implements Plugin<Project> {
     private void configure(Project project) {
         ModDevExtension neoForge = (ModDevExtension) project.getExtensions().getByName("neoForge");
 
-        // No monorepo do CraftAI a ponte é um projeto irmão; fora dele (futuro) virá de um repositório Maven.
+        // No monorepo do CraftAI a ponte é um projeto irmão; fora dele vem do Maven local (ver o fim de configure).
         Project bridge = project.getRootProject().findProject(":bridge");
         if (bridge != null && bridge != project) {
             project.evaluationDependsOn(bridge.getPath());
@@ -163,12 +163,29 @@ public class CraftAIPlugin implements Plugin<Project> {
             run.taskBefore(compileScenarios);
         });
 
-        if (bridge != null && bridge != project) {
+        if (bridge != project) {
             // Classes da ponte disponíveis só no classpath das runs (localRuntime não é publicado).
             project.getConfigurations().maybeCreate("localRuntime");
             project.getConfigurations().getByName("runtimeClasspath")
                     .extendsFrom(project.getConfigurations().getByName("localRuntime"));
-            project.getDependencies().add("localRuntime", bridge);
+            if (bridge != null) {
+                project.getDependencies().add("localRuntime", bridge);
+            } else {
+                // Mod de outro repositório: a ponte vem do Maven local (./gradlew craftaiInstallLocal no repo do CraftAI).
+                project.getRepositories().mavenLocal(repo -> repo.content(c -> c.includeGroup("dev.craftai")));
+                project.getDependencies().add("localRuntime", "dev.craftai:craftai-bridge:" + pluginVersion());
+            }
+        }
+    }
+
+    /** Versão deste plugin (= versão da ponte a injetar), gravada no build em craftai-plugin.properties. */
+    static String pluginVersion() {
+        try (var in = CraftAIPlugin.class.getResourceAsStream("/craftai-plugin.properties")) {
+            var props = new java.util.Properties();
+            if (in != null) props.load(in);
+            return props.getProperty("version", "0.1.0-SNAPSHOT");
+        } catch (java.io.IOException e) {
+            return "0.1.0-SNAPSHOT";
         }
     }
 

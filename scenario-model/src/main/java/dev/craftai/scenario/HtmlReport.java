@@ -64,6 +64,15 @@ public final class HtmlReport {
             h.append("<section id=\"s").append(i++).append("\" class=\"scenario ").append(ok ? "ok" : "bad").append("\"><h2>")
                     .append(badge(str(r, "status"))).append(' ').append(esc(str(r, "id"))).append("</h2>");
             h.append("<p>").append(esc(str(r, "message"))).append("</p>");
+            if (r.has("diagnosis") && r.get("diagnosis").isJsonArray()) {
+                h.append("<ul class=\"diagnosis\">");
+                for (JsonElement e : r.getAsJsonArray("diagnosis")) {
+                    if (!e.isJsonObject()) continue;
+                    h.append("<li><b>").append(esc(str(e.getAsJsonObject(), "kind"))).append(":</b> ")
+                            .append(esc(str(e.getAsJsonObject(), "message"))).append("</li>");
+                }
+                h.append("</ul>");
+            }
             if (r.has("failedStep") && r.get("failedStep").isJsonObject()) {
                 JsonObject f = r.getAsJsonObject("failedStep");
                 h.append("<div class=\"failure\"><h3>Passo que falhou: ").append(esc(str(f, "section"))).append('[').append(esc(str(f, "index")))
@@ -121,6 +130,13 @@ public final class HtmlReport {
 
     private static void evidence(StringBuilder h, JsonObject ev) {
         h.append("<details open><summary>Evidências no momento da falha (gameTime ").append(esc(str(ev, "gameTime"))).append(")</summary>");
+        if (ev.has("screenshot") && ev.get("screenshot").isJsonPrimitive()) {
+            String src = str(ev, "screenshot");
+            h.append("<h4>Screenshot da arena</h4><a href=\"").append(esc(src)).append("\"><img class=\"shot\" src=\"").append(esc(src))
+                    .append("\" alt=\"Arena no momento da falha\"></a>");
+        } else if (ev.has("screenshotError")) {
+            h.append("<p class=\"meta\">Screenshot indisponível: ").append(esc(str(ev, "screenshotError"))).append("</p>");
+        }
         JsonArray logs = ev.has("logs") && ev.get("logs").isJsonArray() ? ev.getAsJsonArray("logs") : new JsonArray();
         h.append("<h4>Logs WARN/ERROR durante o cenário (").append(logs.size()).append(")</h4>");
         if (logs.isEmpty()) h.append("<p class=\"meta\">Nenhum.</p>");
@@ -221,5 +237,7 @@ public final class HtmlReport {
             .scenario{border:1px solid var(--line);border-left:4px solid var(--ok);border-radius:6px;padding:12px 16px;margin:16px 0}
             .scenario.bad{border-left-color:var(--bad)}.failure{background:var(--soft);border-radius:6px;padding:4px 12px;margin:8px 0}
             details{margin:8px 0}summary{cursor:pointer;font-weight:600}a{color:inherit}
-            """;
+            img.shot { max-width: 100%; border: 1px solid var(--line, #8884); border-radius: 6px; }
+ul.diagnosis { background: #f5a62322; border-left: 4px solid #f5a623; padding: .5em 1em .5em 2em; }
+""";
 }

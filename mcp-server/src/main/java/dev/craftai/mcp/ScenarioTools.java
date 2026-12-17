@@ -138,8 +138,9 @@ final class ScenarioTools {
             JsonObject p = Json.obj("scenario", sc);
             if (args.has("origin")) p.add("origin", args.get("origin"));
             int timeout = sc.get("timeout_ticks").getAsInt();
-            JsonElement rep = instances.call(Methods.SCENARIO_RUN, p, Duration.ofSeconds(60 + timeout / 20));
-            reports.add(rep.getAsJsonObject());
+            JsonObject rep = instances.call(Methods.SCENARIO_RUN, p, Duration.ofSeconds(60 + timeout / 20)).getAsJsonObject();
+            if (!"passed".equals(Json.str(rep, "status", "")) && Json.bool(args, "screenshotOnFailure", true)) attachScreenshot(rep, sc);
+            reports.add(rep);
         }
         JsonObject out = summarize(src.name, reports, Json.bool(args, "verbose", false));
         JsonObject appr = approval(src, r);
@@ -181,6 +182,32 @@ final class ScenarioTools {
                 "hint", files.isEmpty() ? "Nenhum cenário ainda. Crie arquivos .yaml em " + SCENARIO_DIR + " (rascunhos em _drafts/)." : null);
     }
 
+    /**
+     * Evidência visual da falha (vault: Diagnóstico e Pacote de Evidências): numa instância client, fotografa a arena
+     * de cima e de frente logo após o fim do cenário. Em server, não há o que fazer.
+     */
+    private void attachScreenshot(JsonObject rep, JsonObject sc) {
+        Instance inst = instances.current();
+        if (inst == null || inst.type != Instance.Type.CLIENT || !rep.has("origin")) return;
+        int[] o = Json.pos(rep, "origin");
+        int[] size = {5, 4, 5};
+        JsonObject arena = sc.has("arena") ? sc.getAsJsonObject("arena") : new JsonObject();
+        if (arena.has("size")) for (int i = 0; i < 3; i++) size[i] = arena.getAsJsonArray("size").get(i).getAsInt();
+        int cx = o[0] + size[0] / 2;
+        int cz = o[2] + size[2] / 2;
+        int dist = Math.max(size[0], size[2]) + 2;
+        JsonObject p = Json.obj("from", Json.pos(cx, o[1] + size[1] + dist / 2 + 1, o[2] - dist), "lookAt", Json.pos(cx, o[1] + 1, cz),
+                "maxWidth", 960);
+        JsonObject ev = rep.has("evidence") && rep.get("evidence").isJsonObject() ? rep.getAsJsonObject("evidence") : new JsonObject();
+        try {
+            JsonObject shot = instances.call(Methods.CLIENT_SCREENSHOT, p, Duration.ofSeconds(30)).getAsJsonObject();
+            ev.addProperty("screenshot", Json.str(shot, "path", null));
+        } catch (RuntimeException e) {
+            ev.addProperty("screenshotError", e.getMessage());
+        }
+        rep.add("evidence", ev);
+    }
+
     // ------------------------------------------------------------------ relatórios
 
     private JsonObject summarize(String source, List<JsonObject> reports, boolean verbose) {
@@ -192,6 +219,7 @@ final class ScenarioTools {
             JsonObject compact = Json.obj("id", Json.str(rep, "id", "?"), "status", Json.str(rep, "status", "?"),
                     "ticks", rep.get("ticks"), "message", Json.str(rep, "message", null));
             if (!ok && rep.has("failedStep")) compact.add("failedStep", rep.get("failedStep"));
+            if (!ok && rep.has("diagnosis")) compact.add("diagnosis", rep.get("diagnosis"));
             if (verbose) compact.add("steps", rep.get("steps"));
             results.add(compact);
         }
@@ -213,6 +241,16 @@ final class ScenarioTools {
             Path dir = config.craftaiDir().resolve("reports").resolve(LocalDateTime.now().format(TS) + "-"
                     + source.replaceAll("[^A-Za-z0-9_.-]+", "_"));
             Files.createDirectories(dir);
+            // Screenshots de evidência vão junto do relatório (o HTML as referencia pelo nome).
+            for (JsonObject r : reports) {
+                if (!r.has("evidence") || !r.get("evidence").isJsonObject()) continue;
+                JsonObject ev = r.getAsJsonObject("evidence");
+                String shot = Json.str(ev, "screenshot", null);
+                if (shot == null || !Files.isRegularFile(Path.of(shot))) continue;
+                String name = Json.str(r, "id", "cenario").replaceAll("[^A-Za-z0-9_.-]+", "_") + ".png";
+                Files.copy(Path.of(shot), dir.resolve(name), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                ev.addProperty("screenshot", name);
+            }
             JsonArray all = new JsonArray();
             reports.forEach(all::add);
             Files.writeString(dir.resolve("report.json"), new com.google.gson.GsonBuilder().setPrettyPrinting()

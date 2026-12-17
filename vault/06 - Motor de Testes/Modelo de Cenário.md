@@ -80,6 +80,7 @@ steps:
 | `gui_click` | **slot**, mode (`pickup`, `quick_move`, `swap`, `throw`, `pickup_all`, `clone`, `quick_craft`), button | instantâneo |
 | `gui_button` | **id**, accepted (bool esperado) | instantâneo |
 | `gui_close` | — (`- gui_close:`) | instantâneo |
+| `reload` | **pos** — recria o block entity a partir do NBT salvo (descarregar/recarregar o chunk; persistência) | instantâneo |
 | `wait` | **ticks** (ou `wait: 5`) | N ticks |
 | `assert` | condição ou lista de condições | instantâneo |
 | `assert_eventually` | **within_ticks**, **that** | até passar (falha no limite) |

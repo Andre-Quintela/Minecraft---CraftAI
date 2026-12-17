@@ -844,6 +844,18 @@
     "step_note": {
       "type": "string"
     },
+    "step_reload": {
+      "type": "object",
+      "properties": {
+        "pos": {
+          "$ref": "#/$defs/pos"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "pos"
+      ]
+    },
     "step_screenshot": {
       "anyOf": [
         {
@@ -1126,6 +1138,18 @@
           "properties": {
             "note": {
               "$ref": "#/$defs/step_note"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "reload"
+          ],
+          "properties": {
+            "reload": {
+              "$ref": "#/$defs/step_reload"
             }
           },
           "additionalProperties": false

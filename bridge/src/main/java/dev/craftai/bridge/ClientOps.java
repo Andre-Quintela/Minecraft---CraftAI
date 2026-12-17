@@ -1,5 +1,6 @@
 package dev.craftai.bridge;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.NativeImage;
@@ -95,6 +96,69 @@ final class ClientOps {
         return until(() -> --left[0] <= 0, 60_000, "timeout esperando ticks do cliente");
     }
 
+    // ------------------------------------------------------------------ sincronização do menu (EP-17)
+
+    /**
+     * Compara o menu aberto no cliente com o estado do servidor ({@code MenuOps.state}), esperando até {@code timeoutMs}
+     * a convergência (os pacotes chegam nos ticks seguintes). Chamar de qualquer thread.
+     */
+    CompletableFuture<JsonObject> menuSync(JsonObject server, long timeoutMs) {
+        return game.onClient(() -> {
+            Minecraft mc = Minecraft.getInstance();
+            int[] waited = {0};
+            JsonArray[] diff = {new JsonArray()};
+            return until(() -> {
+                diff[0] = menuDiff(mc, server);
+                waited[0]++;
+                return diff[0].isEmpty();
+            }, timeoutMs, "sync").handle((v, e) -> {
+                JsonObject o = Json.obj("inSync", diff[0].isEmpty(), "clientTicks", waited[0],
+                        "screen", mc.screen == null ? "none" : mc.screen.getClass().getSimpleName());
+                if (!diff[0].isEmpty()) {
+                    JsonArray first = new JsonArray();
+                    for (int i = 0; i < Math.min(20, diff[0].size()); i++) first.add(diff[0].get(i));
+                    o.add("differences", first);
+                    o.addProperty("differenceCount", diff[0].size());
+                }
+                return o;
+            });
+        }).thenCompose(f -> f);
+    }
+
+    /** Diferenças cliente × servidor: tipo do menu, slots (o servidor omite slots vazios do jogador), cursor e data slots. */
+    private static JsonArray menuDiff(Minecraft mc, JsonObject server) {
+        JsonArray out = new JsonArray();
+        if (mc.player == null) {
+            out.add(Json.obj("what", "player", "server", "presente", "client", "ausente"));
+            return out;
+        }
+        var menu = mc.player.containerMenu;
+        String type = MenuOps.menuType(menu);
+        if (!type.equals(Json.str(server, "menu", ""))) {
+            out.add(Json.obj("what", "menu", "server", Json.str(server, "menu", ""), "client", type));
+            return out;
+        }
+        java.util.Map<Integer, JsonObject> srv = new java.util.HashMap<>();
+        for (var e : server.getAsJsonArray("slots")) srv.put(e.getAsJsonObject().get("slot").getAsInt(), e.getAsJsonObject());
+        for (var slot : menu.slots) {
+            JsonObject sv = srv.get(slot.index);
+            String sItem = sv == null ? "minecraft:air" : Json.str(sv, "item", "minecraft:air");
+            int sCount = sv == null ? 0 : Json.integer(sv, "count", 0);
+            JsonObject cv = MenuOps.stack(slot.getItem());
+            if (!sItem.equals(Json.str(cv, "item", "")) || sCount != Json.integer(cv, "count", 0)) {
+                out.add(Json.obj("what", "slot " + slot.index, "server", Json.obj("item", sItem, "count", sCount), "client", cv));
+            }
+        }
+        JsonObject carried = MenuOps.stack(menu.getCarried());
+        if (!carried.equals(server.getAsJsonObject("carried"))) {
+            out.add(Json.obj("what", "carried", "server", server.get("carried"), "client", carried));
+        }
+        JsonArray data = new JsonArray();
+        for (var d : MenuOps.dataSlots(menu)) data.add(d.get());
+        if (!data.equals(server.getAsJsonArray("data"))) out.add(Json.obj("what", "data", "server", server.get("data"), "client", data));
+        return out;
+    }
+
     // ------------------------------------------------------------------ estado
 
     private JsonObject state() {
@@ -173,11 +237,19 @@ final class ClientOps {
     private CompletableFuture<JsonElement> screenshot(JsonObject p) {
         int[] from = Json.pos(p, "from");
         int[] lookAt = Json.pos(p, "lookAt");
-        boolean hideHud = Json.bool(p, "hideHud", true);
+        boolean gui = Json.bool(p, "gui", false);
+        boolean hideHud = Json.bool(p, "hideHud", !gui);
         int maxWidth = Math.max(160, Json.integer(p, "maxWidth", 1280));
         long renderTimeoutMs = Math.max(500, Json.integer(p, "renderTimeoutMs", 8_000));
         return game.onClient(() -> {
             Minecraft mc = Minecraft.getInstance();
+            if (gui) {
+                // Captura da tela aberta (GUI): sem mover a câmera nem ocultar a interface.
+                if (mc.player == null || mc.screen == null) {
+                    throw new RpcException(ErrorCode.NOT_READY, "Nenhuma tela aberta no cliente. Abra uma com gui_open {as: player}.");
+                }
+                return ticks(3).thenCompose(v -> capture(mc, maxWidth));
+            }
             if (!inWorld(mc)) {
                 throw new RpcException(ErrorCode.NOT_READY, "Nenhum mundo aberto no cliente (ou há uma tela aberta). Use world_open.");
             }

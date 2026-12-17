@@ -89,14 +89,14 @@ final class SpecCoverage {
         return a.equals(specKey) || specKey.endsWith("/" + a) || a.endsWith("/" + specKey);
     }
 
-    /** docs/features/*.md do módulo e da raiz do projeto, por caminho relativo à raiz do projeto. */
+    /** docs/features/*.md do módulo e da raiz do projeto (exceto _*.md, como modelos), por caminho relativo à raiz. */
     private Map<String, Path> findSpecs() {
         Map<String, Path> out = new LinkedHashMap<>();
         Set<Path> dirs = new LinkedHashSet<>(List.of(config.moduleDir().resolve("docs/features"), config.projectDir().resolve("docs/features")));
         for (Path dir : dirs) {
             if (!Files.isDirectory(dir)) continue;
             try (Stream<Path> s = Files.list(dir)) {
-                for (Path f : s.filter(p -> p.toString().endsWith(".md")).sorted().toList()) {
+                for (Path f : s.filter(p -> p.toString().endsWith(".md") && !p.getFileName().toString().startsWith("_")).sorted().toList()) {
                     out.putIfAbsent(config.projectDir().relativize(f).toString().replace('\\', '/'), f);
                 }
             } catch (IOException ignored) {

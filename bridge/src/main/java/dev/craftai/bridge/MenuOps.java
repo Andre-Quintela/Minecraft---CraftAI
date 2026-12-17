@@ -17,6 +17,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -44,26 +45,45 @@ final class MenuOps {
 
     private static final Field DATA_SLOTS = dataSlotsField();
     private static final Session MCP = new Session("[CraftAI-GUI]");
+    /** Jogador real do cliente (singleplayer): a tela abre de verdade e o menu do cliente pode ser comparado (EP-17). */
+    private static final Session REAL = new Session(null);
+    /** Sessão usada pelas ferramentas MCP depois do último gui_open. */
+    private static Session current = MCP;
     private static int nextContainerId = 100;
 
     private MenuOps() {}
 
     static Session mcp() {
-        return MCP;
+        return current;
     }
 
-    /** Sessão de GUI de um jogador simulado. Só é usada na thread do servidor. */
+    /** Sessão de GUI de um jogador (simulado, ou o real do cliente). Só é usada na thread do servidor. */
     static final class Session {
-        private final GameProfile profile;
-        private FakePlayer player;
+        private final GameProfile profile; // null = jogador real
+        private ServerPlayer player;
         private BlockPos openPos;
 
         Session(String name) {
+            if (name == null) {
+                this.profile = null;
+                return;
+            }
             String n = name.length() > 16 ? name.substring(0, 16) : name;
             this.profile = new GameProfile(UUID.nameUUIDFromBytes(("craftai-gui:" + name).getBytes(StandardCharsets.UTF_8)), n);
         }
 
-        FakePlayer player(ServerLevel level) {
+        boolean real() {
+            return profile == null;
+        }
+
+        ServerPlayer player(ServerLevel level) {
+            if (real()) {
+                player = level.getServer().getPlayerList().getPlayers().stream()
+                        .filter(p -> !(p instanceof FakePlayer)).findFirst()
+                        .orElseThrow(() -> err("Não há jogador real conectado.",
+                                "Use instance_start {type: client} + world_open, ou gui_open sem 'as: player' (jogador simulado)."));
+                return player;
+            }
             if (player == null || player.level() != level || player.isRemoved()) player = FakePlayerFactory.get(level, profile);
             return player;
         }
@@ -77,9 +97,10 @@ final class MenuOps {
         /** Abre o menu do bloco em {@code pos} com o inventário dado (null = vazio). */
         JsonObject open(ServerLevel level, BlockPos pos, JsonArray inventory) {
             ServerOps.requireLoaded(level, pos);
-            FakePlayer fp = player(level);
+            ServerPlayer fp = player(level);
             closeQuietly();
-            fp.getInventory().clearContent();
+            // O jogador simulado sempre começa vazio; o real só tem o inventário trocado se 'inventory' for informado.
+            if (!real() || inventory != null) fp.getInventory().clearContent();
             fp.inventoryMenu.setCarried(ItemStack.EMPTY);
             if (inventory != null) {
                 for (int i = 0; i < inventory.size(); i++) {
@@ -90,8 +111,15 @@ final class MenuOps {
                             Math.max(1, Json.integer(s, "count", 1))));
                 }
             }
-            Vec3 eye = Vec3.atCenterOf(pos).add(0, 1.5 - fp.getEyeHeight(), 0);
-            fp.snapTo(eye.x, eye.y, eye.z, 0, 90);
+            if (real()) {
+                fp.getAbilities().flying = true; // em cima do bloco, olhando para baixo, sem cair
+                fp.onUpdateAbilities();
+                fp.teleportTo(level, pos.getX() + 0.5, pos.getY() + 1.2, pos.getZ() + 0.5, java.util.Set.of(), fp.getYRot(), 90, true);
+                fp.inventoryMenu.broadcastChanges();
+            } else {
+                Vec3 eye = Vec3.atCenterOf(pos).add(0, 1.5 - fp.getEyeHeight(), 0);
+                fp.snapTo(eye.x, eye.y, eye.z, 0, 90);
+            }
             fp.setShiftKeyDown(false);
 
             // 1) Caminho real do mod: clique direito com a mão vazia (exercita useWithoutItem / getMenuProvider).
@@ -105,7 +133,8 @@ final class MenuOps {
 
             String via = "player_open";
             if (fp.containerMenu == fp.inventoryMenu) {
-                // 2) FakePlayer.openMenu do NeoForge não cria menus: cria-se pelo MenuProvider que o próprio mod expõe.
+                // 2) FakePlayer.openMenu do NeoForge não cria menus: cria-se pelo MenuProvider que o próprio mod expõe
+                //    (o jogador real usa openMenu, que também abre a tela no cliente).
                 MenuProvider provider = level.getBlockState(pos).getMenuProvider(level, pos);
                 if (provider == null && level.getBlockEntity(pos) instanceof MenuProvider mp) provider = mp;
                 if (provider == null) {
@@ -114,12 +143,19 @@ final class MenuOps {
                                     + ") não abriu menu (clique direito resultou em " + useResult + ") e não expõe MenuProvider.",
                             "Confira se o bloco tem GUI; use inspect para ver o block entity.");
                 }
-                nextContainerId = nextContainerId % 1000 + 1;
-                AbstractContainerMenu menu = provider.createMenu(nextContainerId, fp.getInventory(), fp);
-                if (menu == null) {
-                    throw err("O MenuProvider de " + pos.toShortString() + " devolveu menu nulo.", "Verifique createMenu no código do mod.");
+                if (real()) {
+                    fp.openMenu(provider);
+                    if (fp.containerMenu == fp.inventoryMenu) {
+                        throw err("O MenuProvider de " + pos.toShortString() + " não abriu menu.", "Verifique createMenu no código do mod.");
+                    }
+                } else {
+                    nextContainerId = nextContainerId % 1000 + 1;
+                    AbstractContainerMenu menu = provider.createMenu(nextContainerId, fp.getInventory(), fp);
+                    if (menu == null) {
+                        throw err("O MenuProvider de " + pos.toShortString() + " devolveu menu nulo.", "Verifique createMenu no código do mod.");
+                    }
+                    fp.containerMenu = menu;
                 }
-                fp.containerMenu = menu;
                 via = "menu_provider";
             }
             openPos = pos;
@@ -140,8 +176,12 @@ final class MenuOps {
 
         void closeQuietly() {
             if (player != null && player.containerMenu != player.inventoryMenu) {
-                player.containerMenu.removed(player); // devolve o item do cursor ao inventário/chão, como no jogo
-                player.containerMenu = player.inventoryMenu;
+                if (real()) {
+                    player.closeContainer(); // fecha também a tela do cliente
+                } else {
+                    player.containerMenu.removed(player); // devolve o item do cursor ao inventário/chão, como no jogo
+                    player.containerMenu = player.inventoryMenu;
+                }
             }
             openPos = null;
         }
@@ -174,13 +214,13 @@ final class MenuOps {
         }
 
         JsonObject button(int id) {
-            FakePlayer fp = requireOpen();
+            ServerPlayer fp = requireOpen();
             boolean accepted = fp.containerMenu.clickMenuButton(fp, id);
             fp.containerMenu.broadcastChanges();
             return Json.obj("id", id, "accepted", accepted);
         }
 
-        FakePlayer requireOpen() {
+        ServerPlayer requireOpen() {
             if (!isOpen()) throw err("Nenhum menu aberto.", "Abra um com gui_open {pos}.");
             if (!player.containerMenu.stillValid(player)) {
                 BlockPos was = openPos;
@@ -196,6 +236,7 @@ final class MenuOps {
             JsonObject out = new JsonObject();
             out.add("pos", Json.pos(openPos.getX(), openPos.getY(), openPos.getZ()));
             out.addProperty("menu", menuType(menu));
+            out.addProperty("player", real() ? "real" : "simulated");
             Inventory inv = player.getInventory();
             JsonArray slots = new JsonArray();
             int blockSlots = 0;
@@ -230,31 +271,39 @@ final class MenuOps {
 
     static JsonElement open(ServerLevel level, JsonObject p) {
         BlockPos pos = ServerOps.blockPos(Json.requirePos(p, "pos"));
-        return MCP.open(level, pos, p.has("inventory") ? p.getAsJsonArray("inventory") : null);
+        String as = Json.str(p, "as", "simulated");
+        Session next = switch (as) {
+            case "simulated" -> MCP;
+            case "player" -> REAL;
+            default -> throw err("'as' inválido: " + as + ".", "Use simulated (padrão) ou player (jogador real do cliente).");
+        };
+        if (next != current) current.closeQuietly();
+        current = next;
+        return current.open(level, pos, p.has("inventory") ? p.getAsJsonArray("inventory") : null);
     }
 
     static JsonElement state(ServerLevel level, JsonObject p) {
-        MCP.player(level);
-        return MCP.state(Json.bool(p, "includeEmpty", false));
+        current.player(level);
+        return current.state(Json.bool(p, "includeEmpty", false));
     }
 
     static JsonElement click(ServerLevel level, JsonObject p) {
-        MCP.player(level);
-        JsonObject out = MCP.click(Json.integer(p, "slot", -999), Json.str(p, "mode", "pickup"), Json.integer(p, "button", 0));
-        out.add("state", MCP.state(false));
+        current.player(level);
+        JsonObject out = current.click(Json.integer(p, "slot", -999), Json.str(p, "mode", "pickup"), Json.integer(p, "button", 0));
+        out.add("state", current.state(false));
         return out;
     }
 
     static JsonElement button(ServerLevel level, JsonObject p) {
-        MCP.player(level);
-        JsonObject out = MCP.button(Json.integer(p, "id", 0));
-        out.add("state", MCP.state(false));
+        current.player(level);
+        JsonObject out = current.button(Json.integer(p, "id", 0));
+        out.add("state", current.state(false));
         return out;
     }
 
     static JsonElement close(ServerLevel level) {
-        MCP.player(level);
-        return MCP.close();
+        current.player(level);
+        return current.close();
     }
 
     // ------------------------------------------------------------------ utilidades
@@ -263,7 +312,7 @@ final class MenuOps {
         return new RpcException(ErrorCode.INVALID_ARGUMENT, message + " Próximo passo: " + nextStep);
     }
 
-    private static JsonArray inventory(FakePlayer fp) {
+    private static JsonArray inventory(ServerPlayer fp) {
         JsonArray arr = new JsonArray();
         Inventory inv = fp.getInventory();
         for (int i = 0; i < 36; i++) {

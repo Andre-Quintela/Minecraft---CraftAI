@@ -24,7 +24,8 @@ Operar GUIs de máquinas pela camada de menu, com screenshot ([[GUIs e Menus]]).
 - [x] **HS-15.3 — GUI em cenários:** passos `gui_*` e condição `gui`, com sessão própria por execução e estado do menu
   nas evidências. *Aceite:* `crusher/gui.yaml` passa no GameTest e falha com `gui_accepts_any`.
 - [x] **HS-15.4 — Gravação:** `recording_to_draft` converte `gui_*` em passos e `gui_state` em asserções candidatas.
-- [ ] **HS-15.5 — GUI no cliente:** abrir a tela real com o jogador do cliente e anexar screenshot da GUI.
+- [x] **HS-15.5 — GUI no cliente:** `gui_open {as: player}` abre a tela real com o jogador do cliente (pelo clique
+  real do mod, que chama `openMenu`); `screenshot {gui: true}` captura a tela aberta; `gui_close` fecha também no cliente.
 - [ ] **HS-15.6 — Papéis de slot declarados pelo mod** (input/output) via API de inspetores.
 
 ## Requisitos cobertos

@@ -29,6 +29,7 @@ public final class ScenarioFormat {
             Map.entry("gui_click", List.of("!slot", "mode", "button")),
             Map.entry("gui_button", List.of("!id", "accepted")),
             Map.entry("gui_close", List.of()),
+            Map.entry("reload", List.of("!pos")),
             Map.entry("wait", List.of("!ticks")),
             Map.entry("assert", List.of()),
             Map.entry("assert_eventually", List.of("!within_ticks", "!that")),

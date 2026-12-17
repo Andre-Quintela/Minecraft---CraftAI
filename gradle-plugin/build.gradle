@@ -1,10 +1,21 @@
 // Plugin Gradle do CraftAI (ADR-017): injeta a ponte apenas nas runs de desenvolvimento.
 plugins {
     id 'java-gradle-plugin'
+    id 'maven-publish'
 }
 
 group = 'dev.craftai'
 version = '0.1.0-SNAPSHOT'
+
+// A versão do plugin é a mesma da ponte que ele injeta em projetos externos (dev.craftai:craftai-bridge:<versão>).
+var pluginVersionResource = tasks.register('generateVersionResource') {
+    var out = layout.buildDirectory.dir('generated/craftaiVersion')
+    var v = project.version.toString()
+    inputs.property 'version', v
+    outputs.dir out
+    doLast { out.get().file('craftai-plugin.properties').asFile.with { parentFile.mkdirs(); text = "version=${v}\n" } }
+}
+sourceSets.main.resources.srcDir(pluginVersionResource)
 
 // Compila com a JVM do Gradle, mirando Java 17 (mínimo suportado pelo Gradle 9).
 tasks.withType(JavaCompile).configureEach { options.release = 17; options.encoding = "UTF-8" }

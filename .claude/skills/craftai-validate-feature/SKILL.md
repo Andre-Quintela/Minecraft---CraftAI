@@ -33,7 +33,11 @@ Você conduz a validação; o CraftAI executa, observa e mede. Você não precis
    (`quick_move` = shift+clique) → `gui_state` (slots do bloco/jogador, cursor, data slots como progresso/energia) →
    `gui_close`. A resposta de `gui_open` mostra o índice de cada slot (a hotbar costuma ficar no fim). Nas condições,
    `{gui: {slot | carried | data, ...}}`; nos cenários, passos `gui_open`/`gui_click`/`gui_button`/`gui_close`.
-6. Use `command_run` só quando não houver ferramenta tipada.
+   Para ver a tela de verdade (instância `client`): `gui_open {as: player}` → `screenshot {gui: true}`; aí `gui_state`
+   traz `sync.inSync` (o cliente mostra o mesmo que o servidor calcula).
+6. Persistência (o que é salvo no NBT): `block_reload {pos}` recria o block entity a partir do NBT salvo; inspecione
+   antes e depois (no cenário, passo `reload`).
+7. Use `command_run` só quando não houver ferramenta tipada.
 
 Dicas:
 - Meça a partir de um estado conhecido (inspecione antes e depois). Lembre que a ordem de tick entre blocos vizinhos

@@ -225,6 +225,7 @@ final class DraftGenerator {
                 out.add(step("gui_button", b));
             }
             case "gui_close" -> out.add(step("gui_close", new JsonObject()));
+            case "block_reload" -> out.add(step("reload", Json.obj("pos", rel(args.get("pos")))));
             case "gui_state" -> {
                 JsonArray candidates = guiAsserts(result);
                 if (!candidates.isEmpty()) out.add(step("assert", candidates.size() == 1 ? candidates.get(0) : candidates));

@@ -15,7 +15,7 @@ Catálogo **proposto** (nomes e parâmetros finais definidos na implementação)
 > `instance_status`, `instance_stop`, `instance_restart`, `instance_logs`, `world_open`, `client_state`,
 > `world_get_blocks`, `world_set_blocks`, `world_get_entities`, `inspect`, `inventory_insert`, `inventory_extract`,
 > `energy_insert`, `energy_extract`, `command_run`, `time_control`, `wait_ticks`, `player_use`, `player_break`,
-> `gui_open`, `gui_state`, `gui_click`, `gui_button`, `gui_close` (GUI semântica no servidor, [[GUIs e Menus]]),
+> `gui_open`, `gui_state`, `gui_click`, `gui_button`, `gui_close` (GUI semântica, [[GUIs e Menus]]), `block_reload` (persistência),
 > `screenshot`, `batch_execute`, `wait_until`, `check_conditions`, `events_poll`, `snapshot_region`, `snapshot_diff`,
 > `scenario_validate`, `scenario_run`, `scenario_list` (as três de cenário mostram o estado de aprovação, ADR-015),
 > `recording_start`, `recording_stop`, `recording_to_draft` (exploração → rascunho de cenário), `arena_capture`, `spec_coverage`, `scenario_schema`, `guide`.

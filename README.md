@@ -40,6 +40,11 @@ raiz do repositório, aprove o servidor MCP e peça, por exemplo:
 
 Para o seu mod: aplique o plugin (`id 'dev.craftai'`) junto do ModDevGradle e aponte `--project-dir`/`--module` para o seu projeto.
 
+## Usando num mod seu
+
+Em outro repositório: `./gradlew craftaiInstallLocal` aqui, depois plugin `dev.craftai` + `.mcp.json` no mod. Passo a passo em
+[docs/instalacao.md](docs/instalacao.md).
+
 ## Da exploração à regressão
 1. **Spec:** `docs/features/<feature>.md` com regras numeradas (R1, R2…).
 2. **Cenários:** `src/craftai/scenarios/**/*.yaml` ([formato v1](vault/06%20-%20Motor%20de%20Testes/Modelo%20de%20Cen%C3%A1rio.md));
@@ -62,7 +67,8 @@ Para o seu mod: aplique o plugin (`id 'dev.craftai'`) junto do ModDevGradle e ap
 | Inspeção | `inspect` (blockstate + capabilities de itens/energia/fluidos + NBT) |
 | Capabilities | `inventory_insert`, `inventory_extract`, `energy_insert`, `energy_extract` |
 | Jogador | `player_use`, `player_break` (FakePlayer, com item/ferramenta na mão) |
-| GUI | `gui_open`, `gui_state`, `gui_click`, `gui_button`, `gui_close` (menu operado no servidor: slots, cursor, data slots) |
+| Persistência | `block_reload` (recria o block entity a partir do NBT salvo; passo `reload` nos cenários) |
+| GUI | `gui_open`, `gui_state`, `gui_click`, `gui_button`, `gui_close` (slots, cursor, data slots; `as: player` abre a tela real no cliente e confere a sincronização) |
 | Tempo | `time_control` (freeze/unfreeze/step/sprint/rate/query), `wait_ticks` (exato e rápido), `wait_until` (condições tipadas) |
 | Verificação | `check_conditions` (esperado × obtido), `events_poll` (logs/exceções), `snapshot_region`, `snapshot_diff` |
 | Cliente | `world_open`, `client_state`, `screenshot` (imagem inline) |

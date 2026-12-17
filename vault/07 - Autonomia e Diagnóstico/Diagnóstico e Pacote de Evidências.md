@@ -3,7 +3,7 @@ tipo: autonomia
 status: aceito
 tags: [craftai, tipo/autonomia]
 criado: 2026-12-16
-atualizado: 2026-12-16
+atualizado: 2026-12-17
 relacionados: ["[[Relatórios]]", "[[Persistência, Logs e Evidências]]", "[[Asserções Tipadas]]"]
 ---
 
@@ -21,6 +21,16 @@ relacionados: ["[[Relatórios]]", "[[Persistência, Logs e Evidências]]", "[[As
 | Linha do tempo: passos executados por tick | Sequência |
 | `run.json`: versões, seed, hashes, configuração | Reprodução |
 | Contador de falhas consecutivas desta asserção | Escalonamento |
+
+### Estado da implementação (2026-12-17)
+Entregues: passo e asserção que falharam, esperado × obtido, tick; logs WARN+ do cenário com exceções; blocos não-ar
+da arena com NBT resumido; entidades; estado do menu (passos `gui_*`); linha do tempo dos passos; `run.json` na
+regressão; e, no `scenario_run` numa instância client, **screenshot da arena** logo após a falha (copiada para a pasta
+do relatório e exibida no `report.html`; `screenshotOnFailure: false` desliga). Também entregue: `diagnosis` no relatório
+(lista `{kind, message}` com as heurísticas abaixo: `exception`, `partial`, `setup` e, se nada mais se aplica a um
+`assert_eventually`, `timing`), mostrada no topo do cenário no `report.html` e no resumo do `scenario_run`. Ex.: com o bug
+`single_output`, os 7 cenários que falham recebem "obtido 1 de 2 esperado(s) — falha parcial". Pendentes: snapshot do
+início + diff e contador de falhas consecutivas.
 
 ## Heurísticas que o CraftAI pré-computa (determinísticas)
 - Exceção lançada durante o cenário → destacada no topo.

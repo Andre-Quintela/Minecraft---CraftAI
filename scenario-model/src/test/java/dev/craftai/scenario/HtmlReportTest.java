@@ -46,4 +46,12 @@ class HtmlReportTest {
         String single = HtmlReport.render("t", runs.subList(5, 6));
         org.junit.jupiter.api.Assertions.assertTrue(!single.contains("Estabilidade"), single);
     }
+
+    @Test
+    void embedsEvidenceScreenshot() {
+        JsonObject r = JsonParser.parseString("{\"id\":\"m:a\",\"status\":\"failed\",\"evidence\":{\"gameTime\":5,\"screenshot\":\"m_a.png\"},\"diagnosis\":[{\"kind\":\"partial\",\"message\":\"obtido 1 de 2\"}]}").getAsJsonObject();
+        String html = HtmlReport.render("t", java.util.List.of(r));
+        org.junit.jupiter.api.Assertions.assertTrue(html.contains("<img class=\"shot\" src=\"m_a.png\""), html);
+        org.junit.jupiter.api.Assertions.assertTrue(html.contains("<b>partial:</b> obtido 1 de 2"), html);
+    }
 }

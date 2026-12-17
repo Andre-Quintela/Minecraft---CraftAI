@@ -223,6 +223,8 @@ final class InstanceManager implements BridgeServer.Listener {
                     .encodeToString(sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
         }
         cmd.add("--console=plain");
+        // Os runs do CraftAI recebem token/URL novos a cada início: o cache de configuração não ajuda e alguns mods o ativam.
+        cmd.add("--no-configuration-cache");
 
         Path logFile = config.craftaiDir().resolve("instances").resolve(inst.id + ".log");
         try {

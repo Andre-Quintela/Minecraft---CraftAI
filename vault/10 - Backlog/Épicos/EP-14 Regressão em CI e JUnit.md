@@ -25,7 +25,7 @@ RF-25, RF-33, RF-36, RNF-02, RNF-12
 - [x] JUnit XML válido; evidências e resumo em `run/craftai/runs/<id>/`. *(em `build/craftai/gametest/`: `junit.xml`, `report.html` e `scenarios/<id>.json`)*
 
 ### HS-14.3 — Como agente, quero o pacote de evidências completo em cada falha
-- [ ] Conteúdo de [[Diagnóstico e Pacote de Evidências]] presente. *(passo, esperado × obtido, logs WARN+ do intervalo, blocos/NBT e entidades da arena; screenshot e diff com a última execução verde pendentes)*
+- [ ] Conteúdo de [[Diagnóstico e Pacote de Evidências]] presente. *(passo, esperado × obtido, logs WARN+ do intervalo, blocos/NBT e entidades da arena, estado do menu; screenshot da arena no `scenario_run` em instância client; diff com a última execução verde pendente)*
 
 ### HS-14.4 — Como mantenedor, quero medir flaky
 - [x] `--repeat N` reporta taxa de instabilidade por cenário; job de estabilidade documentado. *(`-Pcraftai.repeat=N`; `report.html` com tabela "Estabilidade" e aviso no log por cenário instável; `.github/workflows/stability.yml` semanal com 100 repetições)*

@@ -42,7 +42,7 @@ flowchart LR
 - **Estado (2026-12-16):** localmente atendido: 7 arquivos / 10 instâncias de cenário, 180 execuções sem falha
   (`-Pcraftai.repeat=20`), 5/5 bugs plantados detectados, gravação → rascunho, manifesto de aprovados. Falta: rodar no
   CI real (repositório sem remoto) e aprovação humana dos cenários do mod de exemplo.
-- **Estado (2026-12-17):** 8 arquivos / 11 instâncias (inclui GUI); **1000 execuções sem falha** com
+- **Estado (2026-12-17):** 9 arquivos / 12 instâncias (inclui GUI e persistência; spec do triturador 11/11 regras cobertas); **1000 execuções sem falha** com
   `-Pcraftai.repeat=100` (RNF-02 atendida localmente, ~1 min); `run.json` + `-Pcraftai.replay`; JSON Schema publicado;
   job de estabilidade semanal (`stability.yml`).
 
@@ -50,7 +50,8 @@ flowchart LR
 - [[EP-15 GUI Semântica]] · [[EP-16 Relatório HTML]] · [[EP-17 Sincronização Cliente-Servidor]]
 - **Critério de saída:** cenário com GUI e sincronização rodando em CI com cliente headless.
 - **Estado (2026-12-17):** EP-16 entregue (relatório HTML); EP-15 com a parte de servidor entregue (ferramentas `gui_*`,
-  passos e condição `gui` em cenários, `crusher/gui.yaml` no GameTest). Pendentes: GUI no cliente com screenshot e EP-17.
+  passos e condição `gui` em cenários, `crusher/gui.yaml` no GameTest). Também a GUI no cliente (`as: player`, screenshot da tela) e a checagem de sincronização cliente × servidor (EP-17).
+  Pendente: cenários com cliente em CI (critério de saída).
 
 ## F4 — Visual e ecossistema
 - [[EP-18 Golden Images]] · [[EP-19 API Pública de Inspetores]] · [[EP-20 Documentação e Comunidade]] · [[EP-21 Migração para 26.3]]

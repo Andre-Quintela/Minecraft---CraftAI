@@ -13,3 +13,10 @@ subprojects {
         tasks.withType(Test).configureEach { useJUnitPlatform() }
     }
 }
+
+// Instala o CraftAI para mods de outros repositórios: ponte + plugin no Maven local e o jar do servidor MCP.
+tasks.register('craftaiInstallLocal') {
+    group = 'craftai'
+    description = 'Publica a ponte e o plugin no Maven local (~/.m2) e gera mcp-server/build/libs/craftai-mcp.jar.'
+    dependsOn ':bridge:publishToMavenLocal', ':mcp-server:fatJar', gradle.includedBuild('gradle-plugin').task(':publishToMavenLocal')
+}

@@ -88,8 +88,24 @@ final class ServerOps {
         on(endpoint, Methods.WORLD_SNAPSHOT, this::snapshot);
         on(endpoint, Methods.WORLD_CAPTURE, (server, p) -> ArenaCapture.capture(server, level(server, p), p));
         on(endpoint, Methods.STRUCTURE_LOAD, ArenaCapture::load);
+        on(endpoint, Methods.BLOCK_RELOAD, (server, p) -> {
+            ServerLevel level = level(server, p);
+            BlockPos pos = blockPos(Json.requirePos(p, "pos"));
+            requireLoaded(level, pos);
+            return reloadBlockEntity(level, pos);
+        });
         on(endpoint, Methods.MENU_OPEN, (server, p) -> MenuOps.open(level(server, p), p));
-        on(endpoint, Methods.MENU_STATE, (server, p) -> MenuOps.state(level(server, p), p));
+        endpoint.register(Methods.MENU_STATE, p -> game.onServer(server -> MenuOps.state(level(server, p), p))
+                .thenCompose(st -> {
+                    JsonObject o = st.getAsJsonObject();
+                    // Jogador real no cliente: compara o menu exibido com o do servidor (EP-17), salvo sync=false.
+                    if (!"real".equals(Json.str(o, "player", "")) || !Json.bool(p, "sync", true)) return CompletableFuture.completedFuture(st);
+                    return game.clientMenuSync(o, Math.max(50, Json.integer(p, "syncTimeoutMs", 2000)))
+                            .thenApply(sync -> {
+                                o.add("sync", sync);
+                                return (JsonElement) o;
+                            });
+                }));
         on(endpoint, Methods.MENU_CLICK, (server, p) -> MenuOps.click(level(server, p), p));
         on(endpoint, Methods.MENU_BUTTON, (server, p) -> MenuOps.button(level(server, p), p));
         on(endpoint, Methods.MENU_CLOSE, (server, p) -> MenuOps.close(level(server, p)));
@@ -549,6 +565,31 @@ final class ServerOps {
         }
         pollCursor = LogCapture.lastSeq();
         return Json.obj("cursor", pollCursor, "matched", matched, "returned", events.size(), "events", events);
+    }
+
+    // ------------------------------------------------------------------ persistência
+
+    /**
+     * Simula descarregar e recarregar o chunk para um block entity: salva com metadados (como no disco), descarta a
+     * instância e cria outra a partir do NBT salvo. O que o mod não grava no NBT se perde — é isso que se quer testar (R8).
+     */
+    static JsonObject reloadBlockEntity(ServerLevel level, BlockPos pos) {
+        BlockEntity old = level.getBlockEntity(pos);
+        if (old == null) {
+            throw new RpcException(ErrorCode.INVALID_ARGUMENT, "Não há block entity em " + pos.toShortString() + " para recarregar.");
+        }
+        CompoundTag saved = old.saveWithFullMetadata(level.registryAccess());
+        BlockEntity fresh = BlockEntity.loadStatic(pos, level.getBlockState(pos), saved, level.registryAccess());
+        if (fresh == null) {
+            throw new RpcException(ErrorCode.INTERNAL_ERROR, "O block entity em " + pos.toShortString() + " não pôde ser recriado do NBT salvo.");
+        }
+        old.setRemoved();
+        level.getChunkAt(pos).addAndRegisterBlockEntity(fresh);
+        level.invalidateCapabilities(pos);
+        JsonArray keys = new JsonArray();
+        saved.keySet().stream().filter(k -> !k.equals("x") && !k.equals("y") && !k.equals("z") && !k.equals("id")).sorted().forEach(keys::add);
+        return Json.obj("pos", Json.pos(pos.getX(), pos.getY(), pos.getZ()), "reloaded", true, "savedKeys", keys,
+                "nbtBytes", saved.toString().length());
     }
 
     // ------------------------------------------------------------------ jogador simulado (FakePlayer)

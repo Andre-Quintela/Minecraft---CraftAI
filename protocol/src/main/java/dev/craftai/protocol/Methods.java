@@ -38,6 +38,7 @@ public final class Methods {
     public static final String SCENARIO_LIST = "scenario.list";
     public static final String PLAYER_USE = "player.use";
     public static final String PLAYER_BREAK = "player.break";
+    public static final String BLOCK_RELOAD = "world.reload_block";
     public static final String MENU_OPEN = "menu.open";
     public static final String MENU_STATE = "menu.state";
     public static final String MENU_CLICK = "menu.click";

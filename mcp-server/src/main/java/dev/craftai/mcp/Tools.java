@@ -164,17 +164,28 @@ final class Tools {
                 schema(pos("pos"), prop("item", "string", "Ferramenta na mão (padrão: mão vazia)", null),
                         prop("face", "string", faceHelp, null),
                         prop("dimension", "string", DIM_HELP, null)), "pos"));
+        tools.add(forward("block_reload", Methods.BLOCK_RELOAD,
+                "Persistência: simula descarregar/recarregar o chunk para o block entity em pos — salva o NBT (como no disco), "
+                        + "descarta a instância e cria outra a partir dele. Depois, inspect mostra o que sobreviveu (itens, energia, "
+                        + "progresso). Mesmo que o passo de cenário 'reload'.",
+                schema(pos("pos"), prop("dimension", "string", DIM_HELP, null)), "pos"));
         tools.add(forward("gui_open", Methods.MENU_OPEN,
                 "GUI semântica: abre o menu (AbstractContainerMenu) de um bloco para um jogador simulado dedicado, com o "
                         + "inventário semeado opcionalmente. Primeiro tenta o clique direito real com a mão vazia (código do mod); "
                         + "se o FakePlayer não abrir tela, cria o menu pelo MenuProvider do bloco. Retorna o tipo do menu, slots "
                         + "(role block/player, índice usado em gui_click), item no cursor e data slots (progresso, energia...). "
-                        + "Sem pixels: para ver a tela desenhada use o cliente e screenshot.",
-                schema(pos("pos"), inventoryProp(), prop("dimension", "string", DIM_HELP, null)), "pos"));
+                        + "as: player (instância client) usa o jogador real: a tela abre no cliente, screenshot {gui: true} a "
+                        + "captura e gui_state compara o menu do cliente com o do servidor (sync).",
+                schema(pos("pos"), inventoryProp(),
+                        prop("as", "string", "simulated (padrão, FakePlayer, funciona em server) ou player (jogador real do cliente)",
+                                List.of("simulated", "player")),
+                        prop("dimension", "string", DIM_HELP, null)), "pos"));
         tools.add(forward("gui_state", Methods.MENU_STATE,
                 "Estado do menu aberto por gui_open: slots do bloco (sempre) e do jogador (não vazios, ou todos com "
                         + "includeEmpty), item no cursor e data slots. Use depois de wait_ticks para ver o progresso pela GUI.",
                 schema(prop("includeEmpty", "boolean", "Incluir slots vazios do inventário do jogador (padrão false)", null),
+                        prop("sync", "boolean", "Com as: player, comparar com o menu exibido no cliente (padrão true)", null),
+                        prop("syncTimeoutMs", "integer", "Espera máxima pela convergência do cliente (padrão 2000)", null),
                         prop("dimension", "string", DIM_HELP, null))));
         tools.add(forward("gui_click", Methods.MENU_CLICK,
                 "Clica num slot do menu aberto como o cliente faria (mesmo caminho do pacote de clique). mode: pickup "
@@ -221,7 +232,8 @@ final class Tools {
                         + "de 'parameters' roda como instância separada. Retorna passou/falhou por instância e, na falha, o passo com "
                         + "esperado × obtido; grava report.json e junit.xml em run/craftai/reports/. " + scenarioSource,
                 schema(prop("path", "string", "Arquivo do cenário", null), prop("content", "string", "YAML do cenário", null),
-                        pos("origin"), prop("verbose", "boolean", "Incluir o resultado de todos os passos (padrão false)", null)),
+                        pos("origin"), prop("verbose", "boolean", "Incluir o resultado de todos os passos (padrão false)", null),
+                        prop("screenshotOnFailure", "boolean", "Instância client: fotografar a arena quando um cenário falha (padrão true)", null)),
                 scenarios::run));
         tools.add(tool("scenario_list",
                 "Lista os cenários do módulo (" + ScenarioTools.SCENARIO_DIR + ", rascunhos em _drafts/) com ids das instâncias "
@@ -290,7 +302,8 @@ final class Tools {
                         + "(o jogador voa até lá). Espera os chunks renderizarem e oculta o HUD por padrão. Salva PNG em "
                         + "run/craftai/evidence/screenshots/ e, com inline=true (padrão), devolve a imagem para análise visual.",
                 schema(pos("from"), pos("lookAt"),
-                        prop("hideHud", "boolean", "Ocultar HUD (padrão true)", null),
+                        prop("hideHud", "boolean", "Ocultar HUD (padrão true; false com gui)", null),
+                        prop("gui", "boolean", "Capturar a tela aberta (GUI de gui_open {as: player}) sem mover a câmera", null),
                         prop("inline", "boolean", "Devolver a imagem na resposta (padrão true)", null),
                         prop("maxWidth", "integer", "Largura máxima (reduz por fator inteiro; padrão 1280)", null)),
                 args -> {

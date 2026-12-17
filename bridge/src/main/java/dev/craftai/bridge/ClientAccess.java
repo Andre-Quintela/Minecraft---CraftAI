@@ -23,9 +23,17 @@ final class ClientAccess extends GameAccess {
         mc.execute(mc::stop);
     }
 
+    private ClientOps ops;
+
     @Override
     void registerSideOps(dev.craftai.protocol.RpcEndpoint endpoint) {
-        new ClientOps(this).register(endpoint);
+        ops = new ClientOps(this);
+        ops.register(endpoint);
+    }
+
+    @Override
+    public CompletableFuture<com.google.gson.JsonObject> clientMenuSync(com.google.gson.JsonObject serverState, long timeoutMs) {
+        return ops == null ? super.clientMenuSync(serverState, timeoutMs) : ops.menuSync(serverState, timeoutMs);
     }
 
     @Override
