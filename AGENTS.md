@@ -21,7 +21,7 @@ A skill detalhada para Claude Code está em `skills/claude-code/craftai-validate
 
 ## Contribuindo com o código do CraftAI
 - As decisões vivem nas ADRs em `vault/11 - Decisões Arquiteturais (ADRs)/` (fonte da verdade). Leia `CONTRIBUTING.md`.
-- Build: `./gradlew build`. Jar do MCP: `./gradlew :mcp-server:fatJar`. Regressão do mod de exemplo:
+- Build: `./gradlew build`. Jar do MCP: `./gradlew :mcp-server:fatJar`. Instalar para mods externos: `./gradlew craftaiInstallLocal` (depois `./gradlew craftaiInit` no mod). Regressão do mod de exemplo:
   `./gradlew :example-mod:craftaiTest -Pcraftai.includeUnapproved=true`.
 - O CraftAI **não altera código-fonte** do mod testado e não tem ferramenta para aprovar testes (ADR-014/015).
 - Ferramentas MCP: tipadas, respostas compactas, erros com `nextStep`. Nada de execução de código arbitrário (ADR-010).

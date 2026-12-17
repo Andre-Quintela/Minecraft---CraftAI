@@ -8,10 +8,10 @@ No repositório do CraftAI:
 ```
 ./gradlew craftaiInstallLocal
 ```
-Publica a ponte (`dev.craftai:craftai-bridge`) e o plugin Gradle (`dev.craftai`) no Maven local (`~/.m2`) e gera
-`mcp-server/build/libs/craftai-mcp.jar`.
+Publica a ponte (`dev.craftai:craftai-bridge`) e o plugin Gradle (`dev.craftai`) no Maven local (`~/.m2`) e copia o
+servidor MCP para `~/.craftai/craftai-mcp.jar`.
 
-## 2. Configurar o projeto do mod
+## 2. Aplicar o plugin no projeto do mod
 `settings.gradle`:
 ```groovy
 pluginManagement {
@@ -33,26 +33,24 @@ ponte **só** nelas: ela nunca entra no jar publicado do mod.
 
 Se o `neoforge.mods.toml` do mod fixa a versão do Minecraft (ex.: `[26.1]`), use uma faixa como `[26.1,26.2)`.
 
-## 3. Registrar o servidor MCP no agente
-`.mcp.json` na raiz do mod (Claude Code):
-```json
-{
-  "mcpServers": {
-    "craftai": {
-      "command": "java",
-      "args": ["-jar", "<caminho do CraftAI>/mcp-server/build/libs/craftai-mcp.jar", "--project-dir", "."]
-    }
-  }
-}
+## 3. Preparar o projeto para o agente
 ```
-Em projeto multi-módulo, acrescente `"--module", ":nome-do-modulo"`.
+./gradlew craftaiInit
+```
+Cria o que falta, sem sobrescrever o que existe (`--force` sobrescreve):
+- `.mcp.json` com o servidor `craftai` (mescla com outros servidores; em multi-módulo, já inclui `--module`);
+- `.claude/skills/craftai-validate-feature/SKILL.md` (Claude Code);
+- a seção do CraftAI no `AGENTS.md` (outros agentes), entre `<!-- craftai:begin -->` e `<!-- craftai:end -->`;
+- `docs/features/_TEMPLATE.md` (modelo de spec; arquivos `_*.md` são ignorados na cobertura) e
+  `src/craftai/scenarios/_drafts/`.
 
-## 4. Instruções para o agente
-- Copie `skills/claude-code/craftai-validate-feature/` para `.claude/skills/` do mod (Claude Code).
-- Para outros agentes, copie a seção "Usando o CraftAI para validar um mod" do `AGENTS.md` deste repositório.
-- Crie `docs/features/` (specs com regras `- **R1 — Título:** ...`; arquivos `_*.md` são ignorados, servem de modelo) e
-  `src/craftai/scenarios/_drafts/` (rascunhos de cenário).
+O `.mcp.json` aponta para `~/.craftai/craftai-mcp.jar` por caminho absoluto (outro local: `-Pcraftai.mcpJar=<caminho>`).
 
-## 5. Conferir
-- No agente: `instance_start {type: "server"}` deve responder com `mods` contendo `craftai_bridge` e o seu mod.
+## 4. Conferir
+- Abra o agente na pasta do mod e aprove o servidor MCP `craftai`.
+- `instance_start {type: "server"}` deve responder com `mods` contendo `craftai_bridge` e o seu mod.
 - Regressão sem IA: `./gradlew craftaiTest` (relatório em `build/craftai/gametest/report.html`).
+
+## Opcional: inspetores
+Para o agente ver o estado do mod por nome (`status`, `progress`...) em vez de NBT cru, registre um inspetor por IMC,
+sem depender do CraftAI: [inspetores.md](inspetores.md).

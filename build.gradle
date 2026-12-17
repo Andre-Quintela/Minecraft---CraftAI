@@ -17,6 +17,13 @@ subprojects {
 // Instala o CraftAI para mods de outros repositórios: ponte + plugin no Maven local e o jar do servidor MCP.
 tasks.register('craftaiInstallLocal') {
     group = 'craftai'
-    description = 'Publica a ponte e o plugin no Maven local (~/.m2) e gera mcp-server/build/libs/craftai-mcp.jar.'
+    description = 'Publica a ponte e o plugin no Maven local (~/.m2) e instala o servidor MCP em ~/.craftai/craftai-mcp.jar.'
     dependsOn ':bridge:publishToMavenLocal', ':mcp-server:fatJar', gradle.includedBuild('gradle-plugin').task(':publishToMavenLocal')
+    // Caminho estável do servidor MCP, usado pelo craftaiInit nos projetos dos mods.
+    var jar = project(':mcp-server').layout.buildDirectory.file('libs/craftai-mcp.jar')
+    var dest = new File(System.getProperty('user.home'), '.craftai')
+    doLast {
+        copy { from jar; into dest }
+        logger.lifecycle("CraftAI instalado: servidor MCP em ${new File(dest, 'craftai-mcp.jar')}. No projeto do mod: ./gradlew craftaiInit")
+    }
 }

@@ -42,7 +42,7 @@ Para o seu mod: aplique o plugin (`id 'dev.craftai'`) junto do ModDevGradle e ap
 
 ## Usando num mod seu
 
-Em outro repositório: `./gradlew craftaiInstallLocal` aqui, depois plugin `dev.craftai` + `.mcp.json` no mod. Passo a passo em
+Em outro repositório: `./gradlew craftaiInstallLocal` aqui; no mod, plugin `dev.craftai` e `./gradlew craftaiInit`. Passo a passo em
 [docs/instalacao.md](docs/instalacao.md).
 
 ## Da exploração à regressão

@@ -38,3 +38,8 @@ gradlePlugin {
         }
     }
 }
+
+// craftaiInit: a skill do agente vem da fonte única em skills/ (empacotada no plugin).
+tasks.named('processResources', ProcessResources) {
+    from('../skills/claude-code/craftai-validate-feature/SKILL.md') { into 'craftai-init' }
+}

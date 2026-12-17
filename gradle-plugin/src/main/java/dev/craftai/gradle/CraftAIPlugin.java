@@ -52,6 +52,18 @@ public class CraftAIPlugin implements Plugin<Project> {
         var compileRegression = registerCompile(project, COMPILE_REGRESSION_TASK, REGRESSION_OUTPUT, true,
                 "Compila só os cenários aprovados (manifesto, ADR-015); falha em 'teste modificado'.");
 
+        project.getTasks().register("craftaiInit", InitTask.class, t -> {
+            t.setGroup("craftai");
+            t.setDescription("Prepara o projeto para agentes: .mcp.json, skill do Claude Code, AGENTS.md, modelo de spec e _drafts/.");
+            t.getRootDirectory().set(project.getRootDir());
+            t.getModuleDirectory().set(project.getProjectDir());
+            t.getModulePath().set(project.getPath());
+            t.getModId().set(project.provider(() -> modId(project, neoForge)));
+            t.getMcpJar().set(project.getProviders().gradleProperty("craftai.mcpJar").orElse(
+                    new java.io.File(System.getProperty("user.home"), ".craftai/craftai-mcp.jar").getAbsolutePath()));
+            t.getForce().convention(false);
+        });
+
         project.getTasks().register("craftaiApprove", ApproveScenariosTask.class, t -> {
             t.setGroup("craftai");
             t.setDescription("Ação humana: aprova cenários no manifesto (--scenario <id>, --revoke, --list). ADR-015.");
@@ -215,6 +227,13 @@ public class CraftAIPlugin implements Plugin<Project> {
                     .map(Boolean::parseBoolean).orElse(false));
             t.getTags().set(project.getProviders().gradleProperty("craftai.tags").map(CraftAIPlugin::splitTags).orElse(java.util.List.of()));
         });
+    }
+
+    /** Id do mod: propriedade mod_id do template do NeoForge, senão o primeiro mod declarado (fora a ponte). */
+    static String modId(Project project, ModDevExtension neoForge) {
+        Object prop = project.findProperty("mod_id");
+        if (prop != null) return prop.toString();
+        return neoForge.getMods().getNames().stream().filter(n -> !n.equals("craftai_bridge")).findFirst().orElse(project.getName());
     }
 
     static java.util.List<String> splitTags(String raw) {
