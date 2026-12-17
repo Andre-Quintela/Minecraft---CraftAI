@@ -14,6 +14,7 @@ plugins {
 rootProject.name = 'craftai'
 
 include 'protocol'
+include 'scenario-model'
 include 'mcp-server'
 include 'bridge'
 include 'example-mod'

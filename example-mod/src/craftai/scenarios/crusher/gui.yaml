@@ -1,0 +1,56 @@
+# Spec: docs/features/crusher.md — R11 (GUI do triturador), exercitada pela GUI semântica (sem pixels)
+craftai: 1
+id: craftai_example:crusher/gui
+title: A GUI aceita só minérios na entrada, mostra progresso e energia e entrega a saída
+spec: docs/features/crusher.md
+covers: [R11]
+arena: { size: [3, 3, 3] }
+timeout_ticks: 400
+setup:
+  - set_block: { pos: [1, 1, 1], block: craftai_example:crusher }
+steps:
+  - energy_insert: { pos: [1, 1, 1], amount: 1000, expect: 1000 }
+  - energy_insert: { pos: [1, 1, 1], amount: 1000, expect: 1000 }
+  - energy_insert: { pos: [1, 1, 1], amount: 1000, expect: 1000 }
+  - energy_insert: { pos: [1, 1, 1], amount: 1000, expect: 1000 }
+  - energy_insert: { pos: [1, 1, 1], amount: 1000, expect: 1000 }
+  # Menu: slot 0 = entrada, 1 = saída, 2..28 = inventário, 29..37 = hotbar (inventário 0..8)
+  - gui_open:
+      pos: [1, 1, 1]
+      inventory: [ { item: minecraft:raw_iron, count: 3 }, { item: minecraft:dirt, count: 5 } ]
+  - assert:
+      - { gui: { type: craftai_example:crusher } }
+      - { gui: { data: 0, equals: 0 } }        # progresso
+      - { gui: { data: 1, equals: 200 } }      # ciclo
+      - { gui: { data: 2, equals: 5000 } }     # energia
+      - { gui: { data: 3, equals: 10000 } }    # capacidade
+  - gui_click: { slot: 29, mode: quick_move }  # shift+clique no minério → entrada
+  - gui_click: { slot: 30, mode: quick_move }  # terra não tem receita: fica no inventário
+  - gui_click: { slot: 30, mode: pickup }      # pega a terra com o cursor...
+  - gui_click: { slot: 0, mode: pickup }       # ...e tenta trocá-la pelo minério da entrada (proibido)
+  - gui_click: { slot: 30, mode: pickup }      # devolve a terra
+  - assert:
+      - { gui: { slot: 0, item: minecraft:raw_iron, equals: 3 } }
+      - { gui: { slot: 30, item: minecraft:dirt, equals: 5 } }
+      - { gui: { carried: true, empty: true } }
+  - wait: 100
+  - assert:
+      - { gui: { data: 0, min: 90, max: 110 } } # o progresso visto pela GUI acompanha a máquina
+      - { gui: { data: 2, less_than: 5000 } }
+  - assert_eventually:
+      within_ticks: 120
+      that: { gui: { slot: 1, item: craftai_example:iron_dust, equals: 2 } }
+  - gui_click: { slot: 1, mode: quick_move }   # retira a saída para o inventário (vai para o fim da hotbar)
+  - assert:
+      - { gui: { slot: 1, empty: true } }
+      - { inventory: { pos: [1, 1, 1], slot: 1, empty: true } }
+      - { gui: { slot: 37, item: craftai_example:iron_dust, equals: 2 } }
+  - gui_click: { slot: 37, mode: pickup }      # tenta pôr o pó de volta na saída (só retirar)
+  - gui_click: { slot: 1, mode: pickup }
+  - assert:
+      - { gui: { slot: 1, empty: true } }
+      - { gui: { carried: true, item: craftai_example:iron_dust, equals: 2 } }
+  - gui_close:
+  - assert:
+      - { gui: { open: false } }
+      - { logs: { level: ERROR } }

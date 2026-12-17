@@ -1,0 +1,1197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:craftai:scenario:v1",
+  "title": "Cenário CraftAI v1",
+  "description": "Cenário declarativo de teste do CraftAI (vault: Modelo de Cenário). Posições são relativas à arena; y = 0 é o piso. Valide com scenario_validate (linha e caminho dos erros).",
+  "type": "object",
+  "required": [
+    "craftai",
+    "id",
+    "steps"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "craftai": {
+      "const": 1,
+      "description": "Versão do formato"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+$",
+      "description": "Id único, ex.: meumod:maquina/processa"
+    },
+    "title": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "spec": {
+      "type": "string",
+      "description": "Spec de feature, ex.: docs/features/maquina.md"
+    },
+    "covers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^R\\d+$"
+      },
+      "description": "Regras da spec cobertas (R1, R2...)"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "timeout_ticks": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 1200
+    },
+    "arena": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "size [x,y,z] (máx. 48) OU structure ns:caminho",
+      "properties": {
+        "size": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 48
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "structure": {
+          "type": "string",
+          "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+$"
+        }
+      }
+    },
+    "setup": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/step"
+      }
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/step"
+      },
+      "minItems": 1
+    },
+    "parameters": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "description": "Cada linha vira uma instância id/<name>; ${var} é substituído nos passos"
+    }
+  },
+  "$defs": {
+    "var": {
+      "type": "string",
+      "pattern": "^\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}$"
+    },
+    "int": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "$ref": "#/$defs/var"
+        }
+      ]
+    },
+    "number": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "$ref": "#/$defs/var"
+        }
+      ]
+    },
+    "pos": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/int"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        {
+          "$ref": "#/$defs/var"
+        }
+      ],
+      "description": "[x, y, z] relativo à arena"
+    },
+    "conditions": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/condition"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/condition"
+          },
+          "minItems": 1
+        }
+      ]
+    },
+    "condition": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "block"
+          ],
+          "properties": {
+            "block": {
+              "type": "object",
+              "properties": {
+                "pos": {
+                  "$ref": "#/$defs/pos"
+                },
+                "is": {
+                  "type": "string"
+                },
+                "properties": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "air": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "pos"
+              ]
+            },
+            "not": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "inventory"
+          ],
+          "properties": {
+            "inventory": {
+              "type": "object",
+              "properties": {
+                "pos": {
+                  "$ref": "#/$defs/pos"
+                },
+                "side": {
+                  "enum": [
+                    "up",
+                    "down",
+                    "north",
+                    "south",
+                    "east",
+                    "west",
+                    "none"
+                  ]
+                },
+                "slot": {
+                  "$ref": "#/$defs/int"
+                },
+                "item": {
+                  "type": "string"
+                },
+                "empty": {
+                  "type": "boolean"
+                },
+                "equals": {
+                  "$ref": "#/$defs/number"
+                },
+                "min": {
+                  "$ref": "#/$defs/number"
+                },
+                "max": {
+                  "$ref": "#/$defs/number"
+                },
+                "less_than": {
+                  "$ref": "#/$defs/number"
+                },
+                "greater_than": {
+                  "$ref": "#/$defs/number"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "pos"
+              ]
+            },
+            "not": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "energy"
+          ],
+          "properties": {
+            "energy": {
+              "type": "object",
+              "properties": {
+                "pos": {
+                  "$ref": "#/$defs/pos"
+                },
+                "side": {
+                  "enum": [
+                    "up",
+                    "down",
+                    "north",
+                    "south",
+                    "east",
+                    "west",
+                    "none"
+                  ]
+                },
+                "equals": {
+                  "$ref": "#/$defs/number"
+                },
+                "min": {
+                  "$ref": "#/$defs/number"
+                },
+                "max": {
+                  "$ref": "#/$defs/number"
+                },
+                "less_than": {
+                  "$ref": "#/$defs/number"
+                },
+                "greater_than": {
+                  "$ref": "#/$defs/number"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "pos"
+              ]
+            },
+            "not": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "fluid"
+          ],
+          "properties": {
+            "fluid": {
+              "type": "object",
+              "properties": {
+                "pos": {
+                  "$ref": "#/$defs/pos"
+                },
+                "side": {
+                  "enum": [
+                    "up",
+                    "down",
+                    "north",
+                    "south",
+                    "east",
+                    "west",
+                    "none"
+                  ]
+                },
+                "tank": {
+                  "$ref": "#/$defs/int"
+                },
+                "fluid": {
+                  "type": "string"
+                },
+                "empty": {
+                  "type": "boolean"
+                },
+                "equals": {
+                  "$ref": "#/$defs/number"
+                },
+                "min": {
+                  "$ref": "#/$defs/number"
+                },
+                "max": {
+                  "$ref": "#/$defs/number"
+                },
+                "less_than": {
+                  "$ref": "#/$defs/number"
+                },
+                "greater_than": {
+                  "$ref": "#/$defs/number"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "pos"
+              ]
+            },
+            "not": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "entities"
+          ],
+          "properties": {
+            "entities": {
+              "type": "object",
+              "properties": {
+                "pos": {
+                  "$ref": "#/$defs/pos"
+                },
+                "radius": {
+                  "$ref": "#/$defs/number"
+                },
+                "from": {
+                  "$ref": "#/$defs/pos"
+                },
+                "to": {
+                  "$ref": "#/$defs/pos"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "item": {
+                  "type": "string"
+                },
+                "equals": {
+                  "$ref": "#/$defs/number"
+                },
+                "min": {
+                  "$ref": "#/$defs/number"
+                },
+                "max": {
+                  "$ref": "#/$defs/number"
+                },
+                "less_than": {
+                  "$ref": "#/$defs/number"
+                },
+                "greater_than": {
+                  "$ref": "#/$defs/number"
+                }
+              },
+              "additionalProperties": false
+            },
+            "not": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "nbt"
+          ],
+          "properties": {
+            "nbt": {
+              "type": "object",
+              "properties": {
+                "pos": {
+                  "$ref": "#/$defs/pos"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "missing": {
+                  "type": "boolean"
+                },
+                "equals": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "min": {
+                  "$ref": "#/$defs/number"
+                },
+                "max": {
+                  "$ref": "#/$defs/number"
+                },
+                "less_than": {
+                  "$ref": "#/$defs/number"
+                },
+                "greater_than": {
+                  "$ref": "#/$defs/number"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "pos",
+                "path"
+              ]
+            },
+            "not": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "logs"
+          ],
+          "properties": {
+            "logs": {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "enum": [
+                    "ERROR",
+                    "WARN"
+                  ]
+                },
+                "regex": {
+                  "type": "string"
+                },
+                "equals": {
+                  "$ref": "#/$defs/number"
+                },
+                "min": {
+                  "$ref": "#/$defs/number"
+                },
+                "max": {
+                  "$ref": "#/$defs/number"
+                },
+                "less_than": {
+                  "$ref": "#/$defs/number"
+                },
+                "greater_than": {
+                  "$ref": "#/$defs/number"
+                }
+              },
+              "additionalProperties": false
+            },
+            "not": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "gui"
+          ],
+          "properties": {
+            "gui": {
+              "type": "object",
+              "properties": {
+                "open": {
+                  "type": "boolean"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "slot": {
+                  "$ref": "#/$defs/int"
+                },
+                "carried": {
+                  "type": "boolean"
+                },
+                "data": {
+                  "$ref": "#/$defs/int"
+                },
+                "item": {
+                  "type": "string"
+                },
+                "empty": {
+                  "type": "boolean"
+                },
+                "equals": {
+                  "$ref": "#/$defs/number"
+                },
+                "min": {
+                  "$ref": "#/$defs/number"
+                },
+                "max": {
+                  "$ref": "#/$defs/number"
+                },
+                "less_than": {
+                  "$ref": "#/$defs/number"
+                },
+                "greater_than": {
+                  "$ref": "#/$defs/number"
+                }
+              },
+              "additionalProperties": false
+            },
+            "not": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        }
+      ],
+      "description": "Condição tipada: exatamente uma família; \"not\": true inverte"
+    },
+    "step_assert": {
+      "$ref": "#/$defs/conditions"
+    },
+    "step_assert_eventually": {
+      "type": "object",
+      "properties": {
+        "within_ticks": {
+          "$ref": "#/$defs/int"
+        },
+        "that": {
+          "$ref": "#/$defs/conditions"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "within_ticks",
+        "that"
+      ]
+    },
+    "step_assert_never": {
+      "type": "object",
+      "properties": {
+        "for_ticks": {
+          "$ref": "#/$defs/int"
+        },
+        "that": {
+          "$ref": "#/$defs/conditions"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "for_ticks",
+        "that"
+      ]
+    },
+    "step_break": {
+      "type": "object",
+      "properties": {
+        "pos": {
+          "$ref": "#/$defs/pos"
+        },
+        "item": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "pos"
+      ]
+    },
+    "step_command": {
+      "type": "string"
+    },
+    "step_energy_extract": {
+      "type": "object",
+      "properties": {
+        "pos": {
+          "$ref": "#/$defs/pos"
+        },
+        "amount": {
+          "$ref": "#/$defs/int"
+        },
+        "side": {
+          "enum": [
+            "up",
+            "down",
+            "north",
+            "south",
+            "east",
+            "west",
+            "none"
+          ]
+        },
+        "expect": {
+          "$ref": "#/$defs/int"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "pos",
+        "amount"
+      ]
+    },
+    "step_energy_insert": {
+      "type": "object",
+      "properties": {
+        "pos": {
+          "$ref": "#/$defs/pos"
+        },
+        "amount": {
+          "$ref": "#/$defs/int"
+        },
+        "side": {
+          "enum": [
+            "up",
+            "down",
+            "north",
+            "south",
+            "east",
+            "west",
+            "none"
+          ]
+        },
+        "expect": {
+          "$ref": "#/$defs/int"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "pos",
+        "amount"
+      ]
+    },
+    "step_extract": {
+      "type": "object",
+      "properties": {
+        "pos": {
+          "$ref": "#/$defs/pos"
+        },
+        "item": {
+          "type": "string"
+        },
+        "count": {
+          "$ref": "#/$defs/int"
+        },
+        "side": {
+          "enum": [
+            "up",
+            "down",
+            "north",
+            "south",
+            "east",
+            "west",
+            "none"
+          ]
+        },
+        "slot": {
+          "$ref": "#/$defs/int"
+        },
+        "expect": {
+          "$ref": "#/$defs/int"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "pos"
+      ]
+    },
+    "step_fill": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/pos"
+        },
+        "to": {
+          "$ref": "#/$defs/pos"
+        },
+        "block": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to",
+        "block"
+      ]
+    },
+    "step_gui_button": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/int"
+        },
+        "accepted": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id"
+      ]
+    },
+    "step_gui_click": {
+      "type": "object",
+      "properties": {
+        "slot": {
+          "$ref": "#/$defs/int"
+        },
+        "mode": {
+          "enum": [
+            "pickup",
+            "quick_move",
+            "swap",
+            "throw",
+            "pickup_all",
+            "clone",
+            "quick_craft"
+          ]
+        },
+        "button": {
+          "$ref": "#/$defs/int"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "slot"
+      ]
+    },
+    "step_gui_close": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      ]
+    },
+    "step_gui_open": {
+      "type": "object",
+      "properties": {
+        "pos": {
+          "$ref": "#/$defs/pos"
+        },
+        "inventory": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "item"
+            ],
+            "properties": {
+              "item": {
+                "type": "string"
+              },
+              "count": {
+                "$ref": "#/$defs/int"
+              },
+              "slot": {
+                "$ref": "#/$defs/int"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "pos"
+      ]
+    },
+    "step_insert": {
+      "type": "object",
+      "properties": {
+        "pos": {
+          "$ref": "#/$defs/pos"
+        },
+        "item": {
+          "type": "string"
+        },
+        "count": {
+          "$ref": "#/$defs/int"
+        },
+        "side": {
+          "enum": [
+            "up",
+            "down",
+            "north",
+            "south",
+            "east",
+            "west",
+            "none"
+          ]
+        },
+        "slot": {
+          "$ref": "#/$defs/int"
+        },
+        "expect": {
+          "$ref": "#/$defs/int"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "pos",
+        "item"
+      ]
+    },
+    "step_note": {
+      "type": "string"
+    },
+    "step_screenshot": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "from": {
+              "$ref": "#/$defs/pos"
+            },
+            "look_at": {
+              "$ref": "#/$defs/pos"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "step_set_block": {
+      "type": "object",
+      "properties": {
+        "pos": {
+          "$ref": "#/$defs/pos"
+        },
+        "block": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "pos",
+        "block"
+      ]
+    },
+    "step_stable": {
+      "type": "object",
+      "properties": {
+        "for_ticks": {
+          "$ref": "#/$defs/int"
+        },
+        "that": {
+          "$ref": "#/$defs/conditions"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "for_ticks",
+        "that"
+      ]
+    },
+    "step_use": {
+      "type": "object",
+      "properties": {
+        "pos": {
+          "$ref": "#/$defs/pos"
+        },
+        "item": {
+          "type": "string"
+        },
+        "count": {
+          "$ref": "#/$defs/int"
+        },
+        "face": {
+          "enum": [
+            "up",
+            "down",
+            "north",
+            "south",
+            "east",
+            "west"
+          ]
+        },
+        "sneak": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "pos"
+      ]
+    },
+    "step_wait": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/int"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ticks": {
+              "$ref": "#/$defs/int"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "ticks"
+          ]
+        }
+      ]
+    },
+    "step": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "assert"
+          ],
+          "properties": {
+            "assert": {
+              "$ref": "#/$defs/step_assert"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "assert_eventually"
+          ],
+          "properties": {
+            "assert_eventually": {
+              "$ref": "#/$defs/step_assert_eventually"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "assert_never"
+          ],
+          "properties": {
+            "assert_never": {
+              "$ref": "#/$defs/step_assert_never"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "break"
+          ],
+          "properties": {
+            "break": {
+              "$ref": "#/$defs/step_break"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "command"
+          ],
+          "properties": {
+            "command": {
+              "$ref": "#/$defs/step_command"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "energy_extract"
+          ],
+          "properties": {
+            "energy_extract": {
+              "$ref": "#/$defs/step_energy_extract"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "energy_insert"
+          ],
+          "properties": {
+            "energy_insert": {
+              "$ref": "#/$defs/step_energy_insert"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "extract"
+          ],
+          "properties": {
+            "extract": {
+              "$ref": "#/$defs/step_extract"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "fill"
+          ],
+          "properties": {
+            "fill": {
+              "$ref": "#/$defs/step_fill"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "gui_button"
+          ],
+          "properties": {
+            "gui_button": {
+              "$ref": "#/$defs/step_gui_button"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "gui_click"
+          ],
+          "properties": {
+            "gui_click": {
+              "$ref": "#/$defs/step_gui_click"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "gui_close"
+          ],
+          "properties": {
+            "gui_close": {
+              "$ref": "#/$defs/step_gui_close"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "gui_open"
+          ],
+          "properties": {
+            "gui_open": {
+              "$ref": "#/$defs/step_gui_open"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "insert"
+          ],
+          "properties": {
+            "insert": {
+              "$ref": "#/$defs/step_insert"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "note"
+          ],
+          "properties": {
+            "note": {
+              "$ref": "#/$defs/step_note"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "screenshot"
+          ],
+          "properties": {
+            "screenshot": {
+              "$ref": "#/$defs/step_screenshot"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "set_block"
+          ],
+          "properties": {
+            "set_block": {
+              "$ref": "#/$defs/step_set_block"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "stable"
+          ],
+          "properties": {
+            "stable": {
+              "$ref": "#/$defs/step_stable"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "use"
+          ],
+          "properties": {
+            "use": {
+              "$ref": "#/$defs/step_use"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "wait"
+          ],
+          "properties": {
+            "wait": {
+              "$ref": "#/$defs/step_wait"
+            }
+          },
+          "additionalProperties": false
+        }
+      ],
+      "description": "Um passo = objeto com exatamente uma ação"
+    }
+  }
+}

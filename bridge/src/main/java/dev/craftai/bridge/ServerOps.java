@@ -64,7 +64,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
 final class ServerOps {
     static final int MAX_VOLUME = 32_768;
     private static final int NBT_LIMIT = 1_500;
-    private static final float FAST_TICK_RATE = 10_000f;
+    static final float FAST_TICK_RATE = 10_000f;
 
     private final GameAccess game;
 
@@ -84,6 +84,28 @@ final class ServerOps {
         on(endpoint, Methods.COMMAND_RUN, this::runCommand);
         on(endpoint, Methods.TIME_CONTROL, this::timeControl);
         endpoint.register(Methods.TIME_WAIT, this::timeWait);
+        on(endpoint, Methods.WORLD_CHECK, this::check);
+        on(endpoint, Methods.WORLD_SNAPSHOT, this::snapshot);
+        on(endpoint, Methods.WORLD_CAPTURE, (server, p) -> ArenaCapture.capture(server, level(server, p), p));
+        on(endpoint, Methods.STRUCTURE_LOAD, ArenaCapture::load);
+        on(endpoint, Methods.MENU_OPEN, (server, p) -> MenuOps.open(level(server, p), p));
+        on(endpoint, Methods.MENU_STATE, (server, p) -> MenuOps.state(level(server, p), p));
+        on(endpoint, Methods.MENU_CLICK, (server, p) -> MenuOps.click(level(server, p), p));
+        on(endpoint, Methods.MENU_BUTTON, (server, p) -> MenuOps.button(level(server, p), p));
+        on(endpoint, Methods.MENU_CLOSE, (server, p) -> MenuOps.close(level(server, p)));
+        on(endpoint, Methods.WORLD_DIFF, this::diff);
+        endpoint.register(Methods.TIME_WAIT_UNTIL, this::waitUntil);
+        endpoint.register(Methods.EVENTS_POLL, p -> CompletableFuture.completedFuture(pollEvents(p)));
+        endpoint.register(Methods.SCENARIO_RUN, p -> {
+            if (!p.has("scenario") || !p.get("scenario").isJsonObject()) {
+                return CompletableFuture.failedFuture(new RpcException(ErrorCode.INVALID_ARGUMENT, "Informe 'scenario' (cenário compilado)."));
+            }
+            return game.onServer(server -> ScenarioTests.runLive(server, p.getAsJsonObject("scenario"), Json.pos(p, "origin")))
+                    .thenCompose(Function.identity());
+        });
+        endpoint.register(Methods.SCENARIO_LIST, p -> CompletableFuture.completedFuture(
+                Json.obj("dir", System.getProperty(ScenarioTests.PROP_DIR, ""), "registered",
+                        Json.arr(ScenarioTests.loadedIds().stream().map(com.google.gson.JsonPrimitive::new).toList()))));
         on(endpoint, Methods.PLAYER_USE, this::playerUse);
         on(endpoint, Methods.PLAYER_BREAK, this::playerBreak);
     }
@@ -131,34 +153,46 @@ final class ServerOps {
         ServerLevel level = level(server, p);
         Region r = Region.of(p);
         requireLoaded(level, r);
-        String spec = Json.requireStr(p, "block");
-        BlockStateParser.BlockResult parsed;
-        try {
-            parsed = BlockStateParser.parseForBlock(server.registryAccess().lookupOrThrow(Registries.BLOCK), spec, true);
-        } catch (CommandSyntaxException e) {
-            throw new RpcException(ErrorCode.INVALID_ARGUMENT, "Bloco inválido '" + spec + "': " + e.getMessage());
-        }
+        BlockStateParser.BlockResult parsed = parseBlock(server, Json.requireStr(p, "block"));
         int changed = 0;
         boolean keepDrops = Json.bool(p, "dropContents", false);
         for (BlockPos pos : r.positions()) {
-            if (level.getBlockEntity(pos) != null) {
-                // Substituição limpa: descarta o block entity anterior sem derrubar o conteúdo
-                // (senão um bloco idêntico manteria o estado antigo e o teste ficaria contaminado).
-                int flags = keepDrops ? Block.UPDATE_ALL : Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS;
-                level.setBlock(pos, Blocks.AIR.defaultBlockState(), flags);
-            }
-            if (level.setBlock(pos, parsed.blockState(), Block.UPDATE_ALL)) changed++;
-            if (parsed.nbt() != null) {
-                BlockEntity be = level.getBlockEntity(pos);
-                if (be == null) {
-                    throw new RpcException(ErrorCode.INVALID_ARGUMENT, "NBT informado, mas o bloco não tem block entity.");
-                }
-                CompoundTag tag = parsed.nbt().copy();
-                be.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, server.registryAccess(), tag));
-                be.setChanged();
-            }
+            if (placeBlock(server, level, pos, parsed, keepDrops)) changed++;
         }
         return Json.obj("block", BlockStateParser.serialize(parsed.blockState()), "positions", r.volume(), "changed", changed);
+    }
+
+    static BlockStateParser.BlockResult parseBlock(MinecraftServer server, String spec) {
+        try {
+            return BlockStateParser.parseForBlock(server.registryAccess().lookupOrThrow(Registries.BLOCK), spec, true);
+        } catch (CommandSyntaxException e) {
+            throw new RpcException(ErrorCode.INVALID_ARGUMENT, "Bloco inválido '" + spec + "': " + e.getMessage());
+        }
+    }
+
+    /**
+     * Coloca o bloco com substituição limpa: descarta o block entity anterior sem derrubar o conteúdo (senão um bloco
+     * idêntico manteria o estado antigo e o teste ficaria contaminado). Aplica o NBT, se houver.
+     */
+    static boolean placeBlock(MinecraftServer server, ServerLevel level, BlockPos pos, BlockStateParser.BlockResult parsed,
+                              boolean keepDrops) {
+        boolean hadBlockEntity = level.getBlockEntity(pos) != null;
+        if (hadBlockEntity) {
+            int flags = keepDrops ? Block.UPDATE_ALL : Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS;
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), flags);
+        }
+        // A remoção prévia do block entity já conta como mudança (senão trocar uma máquina por ar relataria 0).
+        boolean changed = level.setBlock(pos, parsed.blockState(), Block.UPDATE_ALL) || hadBlockEntity;
+        if (parsed.nbt() != null) {
+            BlockEntity be = level.getBlockEntity(pos);
+            if (be == null) {
+                throw new RpcException(ErrorCode.INVALID_ARGUMENT, "NBT informado, mas o bloco não tem block entity.");
+            }
+            CompoundTag tag = parsed.nbt().copy();
+            be.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, server.registryAccess(), tag));
+            be.setChanged();
+        }
+        return changed;
     }
 
     // ------------------------------------------------------------------ entidades
@@ -291,10 +325,236 @@ final class ServerOps {
                 "capacity", energy.getCapacityAsLong());
     }
 
+    // ------------------------------------------------------------------ snapshots de região
+
+    private record BlockSnap(String state, String nbt) {}
+
+    private record Snapshot(String dimension, Region region, long gameTime, java.util.Map<BlockPos, BlockSnap> blocks,
+                            java.util.Map<String, Integer> entityCounts) {}
+
+    private final java.util.Map<String, Snapshot> snapshots = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private Snapshot capture(MinecraftServer server, ServerLevel level, Region r, String dim) {
+        java.util.Map<BlockPos, BlockSnap> blocks = new java.util.HashMap<>();
+        for (BlockPos pos : r.positions()) {
+            BlockState st = level.getBlockState(pos);
+            BlockEntity be = level.getBlockEntity(pos);
+            String nbt = be == null ? null : be.saveWithoutMetadata(server.registryAccess()).toString();
+            if (!st.isAir() || be != null) blocks.put(pos.immutable(), new BlockSnap(BlockStateParser.serialize(st), nbt));
+        }
+        java.util.Map<String, Integer> entities = new java.util.TreeMap<>();
+        AABB box = new AABB(r.min.getX(), r.min.getY(), r.min.getZ(), r.max.getX() + 1, r.max.getY() + 1, r.max.getZ() + 1);
+        for (Entity e : level.getEntities((Entity) null, box, e -> true)) {
+            String key = String.valueOf(BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()));
+            if (e instanceof ItemEntity ie) key += "[" + itemId(ie.getItem().getItem()) + "]";
+            entities.merge(key, e instanceof ItemEntity ie ? ie.getItem().getCount() : 1, Integer::sum);
+        }
+        return new Snapshot(dim, r, level.getGameTime(), blocks, entities);
+    }
+
+    private JsonElement snapshot(MinecraftServer server, JsonObject p) {
+        ServerLevel level = level(server, p);
+        Region r = Region.of(p);
+        requireLoaded(level, r);
+        String name = Json.str(p, "name", "default");
+        Snapshot snap = capture(server, level, r, String.valueOf(level.dimension().identifier()));
+        snapshots.put(name, snap);
+        return Json.obj("name", name, "positions", r.volume(), "nonAirBlocks", snap.blocks.size(),
+                "entities", snap.entityCounts.values().stream().mapToInt(Integer::intValue).sum(), "gameTime", snap.gameTime);
+    }
+
+    /** Compara a região do snapshot com o estado atual: blocos alterados, NBT alterado e entidades. */
+    private JsonElement diff(MinecraftServer server, JsonObject p) {
+        String name = Json.str(p, "name", "default");
+        Snapshot before = snapshots.get(name);
+        if (before == null) throw new RpcException(ErrorCode.INVALID_ARGUMENT, "Snapshot inexistente: " + name + ". Use snapshot_region antes.");
+        ServerLevel level = level(server, p);
+        Snapshot now = capture(server, level, before.region, before.dimension);
+        int limit = Math.max(1, Math.min(500, Json.integer(p, "limit", 100)));
+        JsonArray changes = new JsonArray();
+        int changed = 0;
+        java.util.Set<BlockPos> all = new java.util.HashSet<>(before.blocks.keySet());
+        all.addAll(now.blocks.keySet());
+        List<BlockPos> sorted = new ArrayList<>(all);
+        sorted.sort(java.util.Comparator.<BlockPos>comparingInt(b -> b.getY()).thenComparingInt(b -> b.getX()).thenComparingInt(b -> b.getZ()));
+        for (BlockPos pos : sorted) {
+            BlockSnap a = before.blocks.get(pos);
+            BlockSnap b = now.blocks.get(pos);
+            String sa = a == null ? "minecraft:air" : a.state;
+            String sb = b == null ? "minecraft:air" : b.state;
+            String na = a == null ? null : a.nbt;
+            String nb = b == null ? null : b.nbt;
+            boolean stateChanged = !sa.equals(sb);
+            boolean nbtChanged = !java.util.Objects.equals(na, nb);
+            if (!stateChanged && !nbtChanged) continue;
+            changed++;
+            if (changes.size() >= limit) continue;
+            JsonObject c = Json.obj("pos", Json.pos(pos.getX(), pos.getY(), pos.getZ()));
+            if (stateChanged) {
+                c.addProperty("before", sa);
+                c.addProperty("after", sb);
+            } else {
+                c.addProperty("block", sb);
+            }
+            if (nbtChanged && na != null && nb != null) c.add("nbt", nbtDiff(na, nb));
+            changes.add(c);
+        }
+        JsonObject entities = new JsonObject();
+        java.util.Set<String> keys = new java.util.TreeSet<>(before.entityCounts.keySet());
+        keys.addAll(now.entityCounts.keySet());
+        for (String k : keys) {
+            int x = before.entityCounts.getOrDefault(k, 0);
+            int y = now.entityCounts.getOrDefault(k, 0);
+            if (x != y) entities.addProperty(k, (y - x > 0 ? "+" : "") + (y - x) + " (" + x + "→" + y + ")");
+        }
+        return Json.obj("name", name, "ticksSinceSnapshot", level.getGameTime() - before.gameTime,
+                "changedBlocks", changed, "returned", changes.size(), "changes", changes, "entities", entities);
+    }
+
+    /** Diferença compacta entre dois SNBT: chaves de topo que mudaram (com valores truncados). */
+    private static JsonObject nbtDiff(String before, String after) {
+        JsonObject out = new JsonObject();
+        try {
+            CompoundTag a = net.minecraft.nbt.TagParser.parseCompoundFully(before);
+            CompoundTag b = net.minecraft.nbt.TagParser.parseCompoundFully(after);
+            java.util.Set<String> keys = new java.util.TreeSet<>(a.keySet());
+            keys.addAll(b.keySet());
+            for (String k : keys) {
+                String va = a.contains(k) ? String.valueOf(a.get(k)) : "∅";
+                String vb = b.contains(k) ? String.valueOf(b.get(k)) : "∅";
+                if (!va.equals(vb)) out.addProperty(k, trunc(va) + " → " + trunc(vb));
+            }
+        } catch (Exception e) {
+            out.addProperty("raw", trunc(before) + " → " + trunc(after));
+        }
+        return out;
+    }
+
+    private static String trunc(String s) {
+        return s.length() > 200 ? s.substring(0, 200) + "…" : s;
+    }
+
+    // ------------------------------------------------------------------ condições, espera por condição, eventos
+
+    /** Condições de {@code condition} (objeto) ou {@code conditions} (lista); todas precisam passar. */
+    private static List<JsonObject> conditions(JsonObject p) {
+        List<JsonObject> out = new ArrayList<>();
+        if (p.has("condition") && p.get("condition").isJsonObject()) out.add(p.getAsJsonObject("condition"));
+        if (p.has("conditions") && p.get("conditions").isJsonArray()) {
+            for (JsonElement e : p.getAsJsonArray("conditions")) {
+                if (!e.isJsonObject()) throw new RpcException(ErrorCode.INVALID_ARGUMENT, "Cada condição deve ser um objeto.");
+                out.add(e.getAsJsonObject());
+            }
+        }
+        if (out.isEmpty()) throw new RpcException(ErrorCode.INVALID_ARGUMENT, "Informe 'condition' ou 'conditions'.");
+        return out;
+    }
+
+    private static BlockPos origin(JsonObject p) {
+        int[] o = Json.pos(p, "origin");
+        return o == null ? BlockPos.ZERO : blockPos(o);
+    }
+
+    private record Evaluation(boolean passed, JsonArray results) {}
+
+    private static Evaluation evaluateAll(ServerLevel level, List<JsonObject> conds, BlockPos origin, long logsAfter) {
+        boolean all = true;
+        JsonArray results = new JsonArray();
+        for (JsonObject c : conds) {
+            Conditions.Result r = Conditions.evaluate(level, c, origin, logsAfter);
+            all &= r.passed();
+            results.add(r.toJson());
+        }
+        return new Evaluation(all, results);
+    }
+
+    private JsonElement check(MinecraftServer server, JsonObject p) {
+        ServerLevel level = level(server, p);
+        long logsAfter = Json.has(p, "logsAfter") ? p.get("logsAfter").getAsLong() : 0;
+        Evaluation ev = evaluateAll(level, conditions(p), origin(p), logsAfter);
+        return Json.obj("passed", ev.passed, "gameTime", level.getGameTime(), "results", ev.results);
+    }
+
+    /**
+     * Avança o tempo até todas as condições passarem ou até {@code maxTicks}. Para exatamente no tick em que a
+     * condição ficou verdadeira (avaliada ao fim de cada tick). Não satisfazer não é erro: retorna satisfied=false
+     * com esperado × obtido da última avaliação.
+     */
+    private CompletableFuture<JsonElement> waitUntil(JsonObject p) {
+        int maxTicks = Math.max(1, Math.min(72_000, Json.requireInt(p, "maxTicks")));
+        boolean fast = Json.bool(p, "fast", true);
+        long timeoutMs = Math.max(1_000, Json.integer(p, "timeoutMs", 120_000));
+        return game.onServer(server -> {
+            ServerLevel level = level(server, p);
+            List<JsonObject> conds = conditions(p);
+            BlockPos origin = origin(p);
+            long logsAfter = LogCapture.lastSeq();
+            long start = level.getGameTime();
+            Evaluation first = evaluateAll(level, conds, origin, logsAfter);
+            if (first.passed) {
+                return CompletableFuture.completedFuture((JsonElement) Json.obj("satisfied", true, "ticks", 0,
+                        "gameTime", start, "results", first.results));
+            }
+            return awaitChunksTicking(server).thenCompose(ready -> {
+            ServerTickRateManager t = server.tickRateManager();
+            boolean frozen = t.isFrozen();
+            float originalRate = t.tickrate();
+            if (frozen) {
+                if (fast) t.setTickRate(FAST_TICK_RATE);
+                t.stepGameIfPaused(maxTicks);
+            } else if (fast) {
+                t.requestGameToSprint(maxTicks);
+            }
+            Evaluation[] last = {first};
+            return TickWaiter.until(() -> {
+                        last[0] = evaluateAll(level, conds, origin, logsAfter);
+                        return last[0].passed || level.getGameTime() - start >= maxTicks;
+                    })
+                    .whenComplete((v, e) -> {
+                        if (frozen) t.stopStepping();
+                        else if (fast) t.stopSprinting();
+                        if (t.tickrate() == FAST_TICK_RATE) t.setTickRate(originalRate);
+                    })
+                    .thenApply(v -> (JsonElement) Json.obj("satisfied", last[0].passed,
+                            "ticks", level.getGameTime() - start, "maxTicks", maxTicks,
+                            "gameTime", level.getGameTime(), "results", last[0].results));
+            });
+        }).thenCompose(Function.identity())
+                .orTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+                .exceptionallyCompose(e -> CompletableFuture.failedFuture(
+                        e instanceof java.util.concurrent.TimeoutException
+                                ? new RpcException(ErrorCode.TIMEOUT, "wait_until não terminou em " + timeoutMs / 1000 + " s.")
+                                : e));
+    }
+
+    private long pollCursor;
+
+    /** WARN/ERROR do log desde o último poll (ou desde {@code after}). */
+    private synchronized JsonElement pollEvents(JsonObject p) {
+        long after = Json.has(p, "after") ? p.get("after").getAsLong() : pollCursor;
+        boolean errorsOnly = Json.bool(p, "errorsOnly", false);
+        int limit = Math.max(1, Math.min(200, Json.integer(p, "limit", 50)));
+        List<LogCapture.Entry> all = LogCapture.since(after);
+        JsonArray events = new JsonArray();
+        int matched = 0;
+        for (LogCapture.Entry e : all) {
+            if (errorsOnly && !(e.level().equals("ERROR") || e.level().equals("FATAL"))) continue;
+            matched++;
+            if (events.size() >= limit) continue;
+            JsonObject o = Json.obj("seq", e.seq(), "level", e.level(), "logger", e.logger(), "thread", e.thread(),
+                    "message", e.message());
+            if (e.gameTime() >= 0) o.addProperty("gameTime", e.gameTime());
+            if (e.exception() != null) o.addProperty("exception", e.exception());
+            events.add(o);
+        }
+        pollCursor = LogCapture.lastSeq();
+        return Json.obj("cursor", pollCursor, "matched", matched, "returned", events.size(), "events", events);
+    }
+
     // ------------------------------------------------------------------ jogador simulado (FakePlayer)
 
     /** FakePlayer em modo sobrevivência posicionado diante da face clicada, com o item pedido na mão. */
-    private static FakePlayer preparePlayer(ServerLevel level, BlockPos pos, Direction face, JsonObject p) {
+    static FakePlayer preparePlayer(ServerLevel level, BlockPos pos, Direction face, JsonObject p) {
         FakePlayer fp = FakePlayerFactory.getMinecraft(level);
         fp.getInventory().clearContent();
         String itemId = Json.str(p, "item", null);
@@ -306,7 +566,7 @@ final class ServerOps {
         return fp;
     }
 
-    private static JsonObject playerResult(FakePlayer fp, JsonObject out) {
+    static JsonObject playerResult(FakePlayer fp, JsonObject out) {
         ItemStack held = fp.getMainHandItem();
         out.add("heldAfter", held.isEmpty() ? Json.obj("item", "minecraft:air", "count", 0)
                 : Json.obj("item", itemId(held.getItem()), "count", held.getCount()));
@@ -322,7 +582,7 @@ final class ServerOps {
         return out;
     }
 
-    private static String resultName(InteractionResult r) {
+    static String resultName(InteractionResult r) {
         return switch (r) {
             case InteractionResult.Success s -> "SUCCESS";
             case InteractionResult.Fail f -> "FAIL";
@@ -460,7 +720,7 @@ final class ServerOps {
     private CompletableFuture<JsonElement> timeWait(JsonObject p) {
         int ticks = Math.max(1, Math.min(72_000, Json.requireInt(p, "ticks")));
         long timeoutMs = Math.max(1_000, Json.integer(p, "timeoutMs", 60_000));
-        return game.onServer(server -> {
+        return game.onServer(server -> awaitChunksTicking(server).thenCompose(ready -> {
             long target = server.overworld().getGameTime() + ticks;
             ServerTickRateManager t = server.tickRateManager();
             boolean fast = Json.bool(p, "fast", true);
@@ -477,7 +737,7 @@ final class ServerOps {
                         if (t.tickrate() == FAST_TICK_RATE) t.setTickRate(originalRate);
                     })
                     .thenApply(v -> (JsonElement) timeState(server));
-        }).thenCompose(Function.identity())
+        })).thenCompose(Function.identity())
                 .orTimeout(timeoutMs, TimeUnit.MILLISECONDS)
                 .exceptionallyCompose(e -> CompletableFuture.failedFuture(
                         e instanceof java.util.concurrent.TimeoutException
@@ -488,7 +748,7 @@ final class ServerOps {
 
     // ------------------------------------------------------------------ utilidades
 
-    private static ServerLevel level(MinecraftServer server, JsonObject p) {
+    static ServerLevel level(MinecraftServer server, JsonObject p) {
         String dim = Json.str(p, "dimension", null);
         if (dim == null) return server.overworld();
         Identifier id = Identifier.tryParse(dim);
@@ -501,19 +761,55 @@ final class ServerOps {
      * Garante que o chunk está carregado e <b>simulando</b>: sem jogadores (servidor de teste), nada faz tick
      * a menos que o chunk esteja force-loaded. Em mundo de teste, force-load automático (como /forceload).
      */
-    private static void requireLoaded(ServerLevel level, BlockPos pos) {
+    static void requireLoaded(ServerLevel level, BlockPos pos) {
         int cx = pos.getX() >> 4;
         int cz = pos.getZ() >> 4;
         if (isTestWorld()) {
-            if (!level.getForceLoadedChunks().contains(net.minecraft.world.level.ChunkPos.pack(cx, cz))) {
+            long key = net.minecraft.world.level.ChunkPos.pack(cx, cz);
+            if (!level.getForceLoadedChunks().contains(key)) {
                 level.setChunkForced(cx, cz, true);
             }
+            if (!chunkTicking(level, key)) PENDING_CHUNKS.add(new PendingChunk(level, key));
         } else if (!level.isLoaded(pos)) {
             throw new RpcException(ErrorCode.CHUNK_NOT_LOADED, "Chunk de " + pos.toShortString() + " não está carregado.");
         }
     }
 
-    private static void requireLoaded(ServerLevel level, Region r) {
+    private record PendingChunk(ServerLevel level, long key) {}
+
+    /** Chunks forçados que ainda não simulam (vizinhos gerando / entidades carregando de forma assíncrona). */
+    private static final List<PendingChunk> PENDING_CHUNKS = new ArrayList<>();
+    private static final int CHUNK_READY_MAX_TICKS = 600;
+
+    static boolean chunkTicking(ServerLevel level, long key) {
+        BlockPos probe = new BlockPos(net.minecraft.world.level.ChunkPos.getX(key) << 4, 0,
+                net.minecraft.world.level.ChunkPos.getZ(key) << 4);
+        return level.isPositionTickingWithEntitiesLoaded(key) && level.isPositionEntityTicking(probe);
+    }
+
+    /**
+     * Completa quando todos os chunks recém force-loaded estiverem simulando blocos e entidades. Sem isso, no modo
+     * rápido os ticks passam antes de a arena "ligar" (block entities não tickam, itens dropados ficam invisíveis).
+     * Na server thread. Os ticks de servidor seguem com o jogo congelado, então a geração avança.
+     */
+    static CompletableFuture<Void> awaitChunksTicking(MinecraftServer server) {
+        PENDING_CHUNKS.removeIf(c -> chunkTicking(c.level, c.key));
+        if (PENDING_CHUNKS.isEmpty()) return CompletableFuture.completedFuture(null);
+        int deadline = server.getTickCount() + CHUNK_READY_MAX_TICKS;
+        return TickWaiter.until(() -> {
+            PENDING_CHUNKS.removeIf(c -> chunkTicking(c.level, c.key));
+            if (PENDING_CHUNKS.isEmpty()) return true;
+            if (server.getTickCount() >= deadline) {
+                CraftAIBridge.LOGGER.warn("[CraftAI] {} chunk(s) não ficaram simulando em {} ticks; seguindo assim mesmo.",
+                        PENDING_CHUNKS.size(), CHUNK_READY_MAX_TICKS);
+                PENDING_CHUNKS.clear();
+                return true;
+            }
+            return false;
+        });
+    }
+
+    static void requireLoaded(ServerLevel level, Region r) {
         for (int cx = r.min.getX() >> 4; cx <= r.max.getX() >> 4; cx++) {
             for (int cz = r.min.getZ() >> 4; cz <= r.max.getZ() >> 4; cz++) {
                 requireLoaded(level, new BlockPos(cx << 4, r.min.getY(), cz << 4));
@@ -534,14 +830,14 @@ final class ServerOps {
         return s == null ? " (sem lado)" : " no lado " + s;
     }
 
-    private static Item item(String id) {
+    static Item item(String id) {
         Identifier key = Identifier.tryParse(id);
         Item item = key == null ? null : BuiltInRegistries.ITEM.getOptional(key).orElse(null);
         if (item == null) throw new RpcException(ErrorCode.INVALID_ARGUMENT, "Item desconhecido: " + id);
         return item;
     }
 
-    private static String itemId(Item item) {
+    static String itemId(Item item) {
         return String.valueOf(BuiltInRegistries.ITEM.getKey(item));
     }
 
@@ -550,7 +846,7 @@ final class ServerOps {
         return s.length() > NBT_LIMIT ? s.substring(0, NBT_LIMIT) + "…(truncado)" : s;
     }
 
-    private static BlockPos blockPos(int[] p) {
+    static BlockPos blockPos(int[] p) {
         return new BlockPos(p[0], p[1], p[2]);
     }
 

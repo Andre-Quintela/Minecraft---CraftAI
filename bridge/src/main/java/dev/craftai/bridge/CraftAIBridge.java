@@ -27,23 +27,33 @@ public class CraftAIBridge {
     private static BridgeService service;
 
     public CraftAIBridge(IEventBus modBus) {
+        if (FMLEnvironment.isProduction()) {
+            LOGGER.warn("[CraftAI] Ponte recusada: ambiente de produção detectado. A ponte só funciona em desenvolvimento.");
+            return;
+        }
+        // Sempre em desenvolvimento (inclusive no servidor de GameTest do CI, sem MCP): cenários e captura de log.
+        LogCapture.install(() -> {
+            var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+            return server == null ? -1 : server.overworld().getGameTime();
+        });
+        ScenarioTests.init(modBus);
+        NeoForge.EVENT_BUS.addListener(ServerStartedEvent.class, e -> {
+            ArenaCapture.loadFromDisk(e.getServer());
+            ScenarioTests.ensureArenaTemplates(e.getServer());
+        });
+        NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, TickWaiter::onServerTick);
+        NeoForge.EVENT_BUS.addListener(ServerStoppingEvent.class, e ->
+                TickWaiter.cancelAll(new RpcException(ErrorCode.NOT_READY, "Mundo descarregado durante a espera.")));
+
         BridgeConfig config = BridgeConfig.fromSystemProperties();
         if (config == null) {
             LOGGER.info("[CraftAI] Ponte inativa: instância não foi lançada pelo CraftAI.");
             return;
         }
-        if (FMLEnvironment.isProduction()) {
-            LOGGER.warn("[CraftAI] Ponte recusada: ambiente de produção detectado. A ponte só funciona em desenvolvimento.");
-            return;
-        }
         service = new BridgeService(config, GameAccess.forCurrentDist());
         modBus.addListener(FMLLoadCompleteEvent.class, e -> service.connect());
         NeoForge.EVENT_BUS.addListener(ServerStartedEvent.class, e -> service.state(GameState.WORLD_LOADED));
-        NeoForge.EVENT_BUS.addListener(ServerStoppingEvent.class, e -> {
-            TickWaiter.cancelAll(new RpcException(ErrorCode.NOT_READY, "Mundo descarregado durante a espera."));
-            service.state(GameState.WORLD_UNLOADED);
-        });
-        NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, TickWaiter::onServerTick);
+        NeoForge.EVENT_BUS.addListener(ServerStoppingEvent.class, e -> service.state(GameState.WORLD_UNLOADED));
         NeoForge.EVENT_BUS.addListener(GameShuttingDownEvent.class, e -> service.shutdown());
     }
 

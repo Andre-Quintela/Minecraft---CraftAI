@@ -27,5 +27,11 @@ Regras: sem dumps; números e referências; avisos de fragilidade (NBT cru) e de
 ## JUnit XML (F2)
 Um `testsuite` por execução, um `testcase` por cenário (ou por linha parametrizada), com a mensagem de falha = esperado × obtido.
 
+## Estado (2026-12-16)
+- Resumo para o agente: resposta compacta de `scenario_run` (por instância: status, ticks, mensagem, passo que falhou com
+  esperado × obtido) + `reportDir` e, na falha, o ponteiro para as evidências.
+- JUnit XML: `scenario_run` (`JUnitXml`) e a regressão (`--report` nativo do servidor de GameTest).
+- HTML: `HtmlReport` — ver [[EP-16 Relatório HTML]]. Evidências por falha coletadas pela ponte (`ScenarioExecution`).
+
 ## Relatório HTML (F3)
 Página estática por execução: lista de cenários, timeline de passos por tick, esperado × obtido, screenshots lado a lado, trechos de log, link para o cenário e a spec.

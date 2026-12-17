@@ -1,0 +1,28 @@
+# R3: sem energia o triturador pausa sem perder o progresso
+craftai: 1
+id: craftai_example:crusher/no_energy
+title: Sem energia o progresso pausa e é retomado
+spec: docs/features/crusher.md
+covers: [R3]
+arena: { size: [5, 3, 5] }
+timeout_ticks: 600
+setup:
+  - set_block: { pos: [2, 1, 2], block: craftai_example:crusher }
+  - insert: { pos: [2, 1, 2], item: minecraft:raw_gold, count: 1 }
+steps:
+  - assert_never:
+      for_ticks: 40
+      that: { nbt: { pos: [2, 1, 2], path: progress, min: 1 } }
+  - assert: { block: { pos: [2, 1, 2], properties: { lit: "false" } } }
+  - energy_insert: { pos: [2, 1, 2], amount: 1000 }          # 50 ticks de trabalho
+  - wait: 60
+  - assert:
+      - { nbt: { pos: [2, 1, 2], path: progress, equals: 50 } }
+      - { energy: { pos: [2, 1, 2], equals: 0 } }
+      - { block: { pos: [2, 1, 2], properties: { lit: "false" } } }
+  - energy_insert: { pos: [2, 1, 2], amount: 1000 }
+  - energy_insert: { pos: [2, 1, 2], amount: 1000 }
+  - energy_insert: { pos: [2, 1, 2], amount: 1000 }          # +150 ticks completa o ciclo
+  - assert_eventually:
+      within_ticks: 160
+      that: { inventory: { pos: [2, 1, 2], item: craftai_example:gold_dust, equals: 2 } }

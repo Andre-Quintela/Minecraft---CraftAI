@@ -1,0 +1,23 @@
+# R9: quebrar o bloco derruba o conteúdo; o bloco só cai com picareta
+craftai: 1
+id: craftai_example:crusher/break_drops
+title: Quebrar o triturador derruba entrada, saída e o próprio bloco
+spec: docs/features/crusher.md
+covers: [R9]
+arena: { size: [7, 3, 5] }
+timeout_ticks: 100
+setup:
+  - set_block:
+      pos: [2, 1, 2]
+      block: 'craftai_example:crusher{items:{stacks:[{count:3,id:"minecraft:raw_iron"},{count:4,id:"craftai_example:iron_dust"}]}}'
+  - set_block: { pos: [5, 1, 2], block: craftai_example:crusher }
+steps:
+  - break: { pos: [2, 1, 2], item: minecraft:iron_pickaxe }
+  - break: { pos: [5, 1, 2] }
+  - wait: 2
+  - assert:
+      - { block: { pos: [2, 1, 2], air: true } }
+      - { entities: { pos: [2, 1, 2], radius: 1.5, item: minecraft:raw_iron, equals: 3 } }
+      - { entities: { pos: [2, 1, 2], radius: 1.5, item: craftai_example:iron_dust, equals: 4 } }
+      - { entities: { pos: [2, 1, 2], radius: 1.5, item: craftai_example:crusher, equals: 1 } }
+      - { entities: { pos: [5, 1, 2], radius: 1.5, item: craftai_example:crusher, equals: 0 } }

@@ -63,8 +63,9 @@ public final class CraftAIMcpMain {
                 .serverInfo("craftai", VERSION)
                 .instructions(INSTRUCTIONS)
                 .requestTimeout(Duration.ofMinutes(30))
-                .capabilities(McpSchema.ServerCapabilities.builder().tools(true).build())
+                .capabilities(McpSchema.ServerCapabilities.builder().tools(true).resources(false, false).build())
                 .tools(tools.all())
+                .resources(tools.resources())
                 .build();
 
         log.info("CraftAI MCP {} pronto. Projeto: {} módulo: '{}' ponte: {} sessão: {}",

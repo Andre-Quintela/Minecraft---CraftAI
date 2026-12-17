@@ -22,10 +22,10 @@ RF-21, RF-22, RF-24, RF-35, RF-38, RNF-06, RNF-07
 - [ ] `logs_query` por nível, logger, regex e intervalo de ticks/tempo, com limite de linhas.
 
 ### HS-08.2 — Como agente, quero ser avisado de exceções e mudanças relevantes
-- [ ] `events_poll` retorna exceções e mudanças em regiões observadas desde o último poll.
+- [ ] `events_poll` retorna exceções e mudanças em regiões observadas desde o último poll. *(logs/exceções com cursor feitos; regiões observadas pendentes)*
 
 ### HS-08.3 — Como agente, quero snapshots e diffs de região
-- [ ] `snapshot_region` e `snapshot_diff` com saída compacta.
+- [x] `snapshot_region` e `snapshot_diff` com saída compacta.
 
 ### HS-08.4 — Como desenvolvedor, quero auditoria de toda ação
 - [ ] Cada chamada de ferramenta gera linha JSONL com os campos de [[Auditoria e Reprodutibilidade]].

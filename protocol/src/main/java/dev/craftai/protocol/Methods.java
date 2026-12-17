@@ -27,8 +27,22 @@ public final class Methods {
     public static final String COMMAND_RUN = "command.run";
     public static final String TIME_CONTROL = "time.control";
     public static final String TIME_WAIT = "time.wait";
+    public static final String WORLD_CHECK = "world.check";
+    public static final String WORLD_SNAPSHOT = "world.snapshot";
+    public static final String WORLD_CAPTURE = "world.capture";
+    public static final String STRUCTURE_LOAD = "structure.load";
+    public static final String WORLD_DIFF = "world.diff";
+    public static final String TIME_WAIT_UNTIL = "time.waitUntil";
+    public static final String EVENTS_POLL = "events.poll";
+    public static final String SCENARIO_RUN = "scenario.run";
+    public static final String SCENARIO_LIST = "scenario.list";
     public static final String PLAYER_USE = "player.use";
     public static final String PLAYER_BREAK = "player.break";
+    public static final String MENU_OPEN = "menu.open";
+    public static final String MENU_STATE = "menu.state";
+    public static final String MENU_CLICK = "menu.click";
+    public static final String MENU_BUTTON = "menu.button";
+    public static final String MENU_CLOSE = "menu.close";
 
     // F1 — cliente (só em instância client)
     public static final String CLIENT_WORLD_OPEN = "client.worldOpen";

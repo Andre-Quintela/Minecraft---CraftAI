@@ -3,7 +3,6 @@ package dev.craftai.example.block;
 import com.mojang.serialization.MapCodec;
 import dev.craftai.example.ModContent;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -82,7 +81,7 @@ public class CrusherBlock extends BaseEntityBlock {
         return InteractionResult.SUCCESS;
     }
 
-    /** Mão vazia: agachado retira a saída; normal mostra o estado. */
+    /** Mão vazia: agachado retira a saída; normal abre o menu (R11). */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof CrusherBlockEntity be) {
@@ -94,9 +93,7 @@ public class CrusherBlock extends BaseEntityBlock {
                     player.getInventory().placeItemBackInInventory(out.toStack(amount));
                 }
             } else {
-                player.sendOverlayMessage(Component.translatable("message.craftai_example.crusher.status",
-                        be.energy().getAmountAsInt(), CrusherBlockEntity.ENERGY_CAPACITY,
-                        be.progress(), CrusherBlockEntity.processTicks()));
+                player.openMenu(be, pos);
             }
         }
         return InteractionResult.SUCCESS;

@@ -30,7 +30,24 @@ flowchart LR
 - **Hipótese:** é possível parametrizar a função por instância (passar o id do cenário). Se não for, gerar uma função registrada por cenário em tempo de carga.
 - **Hipótese:** passos de cliente podem ser coordenados com um GameTest de servidor rodando em servidor integrado (F1/F3); em servidor dedicado, cenários com passos de cliente são pulados ou exigem a topologia de cliente headless.
 
-## Spike da F2 (critério de saída)
-- [ ] Um cenário YAML executado via `/test` e via servidor de GameTest em 26.1.
-- [ ] Falha de asserção reportada com esperado × obtido.
-- [ ] Teste parametrizado gerando N instâncias.
+## Spike da F2 (critério de saída) — concluído em 2026-12-16
+- [x] Um cenário YAML executado via `/test` e via servidor de GameTest em 26.1.
+- [x] Falha de asserção reportada com esperado × obtido.
+- [x] Teste parametrizado gerando N instâncias.
+
+## Resultado do spike (como ficou implementado)
+As hipóteses foram resolvidas de um jeito mais simples que o desenho original: **sem datapack e sem função genérica**.
+- **Tipo de test instance próprio:** a ponte registra `craftai:scenario` em `Registries.TEST_INSTANCE_TYPE`
+  (`ScenarioTestInstance extends GameTestInstance`, codec com o JSON do cenário + `TestData`). A parametrização por
+  instância vem de graça: cada instância carrega o próprio cenário.
+- **Registro em tempo de carga:** no `RegisterGameTestsEvent` (barramento do mod), a ponte lê os JSON compilados pelo
+  [[Plugin Gradle]] (`-Dcraftai.scenarios=<dir>`), registra o ambiente `craftai:default` e uma instância por cenário.
+- **Arenas sem .nbt:** `craftai:arena/XxYxZ` é criada em memória (`StructureTemplateManager.getOrCreate` + `load` de um
+  `CompoundTag`), com piso de smooth stone. Cenários com `arena.structure` usam a .nbt do mod.
+- **Execução:** `onEachTick` chama o mesmo intérprete do modo ao vivo (`ScenarioExecution`); `succeed()`/`fail(Component)`
+  com a mensagem esperado × obtido.
+- **Gatilhos:** `GameTestHooks.isGametestEnabled` exige `-Dneoforge.enableGameTest=true` (o plugin injeta) ou o servidor de
+  GameTest. O servidor de GameTest grava JUnit com `--report <arquivo>` (o diretório precisa existir) e sai com código ≠ 0
+  se algum teste obrigatório falhar.
+- **Evidência:** 8 instâncias do triturador passam em ~1 s; cada um dos 5 bugs plantados derruba ao menos um cenário.
+- **Hipótese de cliente:** continua em aberto (passos `screenshot` são ignorados no servidor).

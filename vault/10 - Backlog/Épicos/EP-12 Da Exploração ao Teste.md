@@ -19,16 +19,16 @@ RF-29, RF-30
 
 ## Histórias
 ### HS-12.1 — Como agente, quero gravar minha sessão exploratória
-- [ ] `recording_start/stop` grava o trace em `sessions/<id>/trace.jsonl`, inclusive através de reinícios.
+- [x] `recording_start/stop` grava o trace em `sessions/<id>/trace.jsonl`, inclusive através de reinícios.
 
 ### HS-12.2 — Como agente, quero um rascunho de cenário gerado do trace
-- [ ] `recording_to_draft` aplica as regras do gravador; leituras viram asserções candidatas; salvo em `_drafts/`.
+- [x] `recording_to_draft` aplica as regras do gravador; leituras viram asserções candidatas; salvo em `_drafts/`.
 
 ### HS-12.3 — Como agente, quero capturar a arena
-- [ ] `arena_capture` gera passos ou .nbt conforme ADR-025, com resumo textual do .nbt.
+- [x] `arena_capture` gera passos ou .nbt conforme ADR-025, com resumo textual do .nbt.
 
 ### HS-12.4 — Como desenvolvedor, quero prova de reprodutibilidade
-- [ ] Rascunho só é proposto para aprovação depois de passar numa instância limpa.
+- [ ] Rascunho só é proposto para aprovação depois de passar numa instância limpa. *(orientado pela skill e pelo `nextStep`; sem verificação automática)*
 
 ## Dependências
 [[EP-10 Formato de Cenário e Intérprete GameTest]] · [[EP-11 Asserções Tipadas]]

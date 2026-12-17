@@ -1,0 +1,18 @@
+# R5: sem entrada (ou sem receita) o progresso volta a 0
+craftai: 1
+id: craftai_example:crusher/input_empty
+title: Progresso zera quando a entrada fica vazia
+spec: docs/features/crusher.md
+covers: [R5]
+arena: { size: [5, 3, 5] }
+timeout_ticks: 100
+setup:
+  - set_block:
+      pos: [2, 1, 2]
+      block: 'craftai_example:crusher{progress:120,energy:{energy:5000}}'
+steps:
+  - wait: 2
+  - assert:
+      - { nbt: { pos: [2, 1, 2], path: progress, equals: 0 } }
+      - { energy: { pos: [2, 1, 2], equals: 5000 } }
+      - { block: { pos: [2, 1, 2], properties: { lit: "false" } } }

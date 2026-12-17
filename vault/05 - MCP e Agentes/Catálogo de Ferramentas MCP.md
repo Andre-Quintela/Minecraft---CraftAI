@@ -3,7 +3,7 @@ tipo: mcp
 status: proposto
 tags: [craftai, tipo/mcp, componente/mcp]
 criado: 2026-12-16
-atualizado: 2026-12-16
+atualizado: 2026-12-17
 relacionados: ["[[ADR-010 Granularidade de Ferramentas e Comandos]]", "[[Resources MCP]]", "[[Servidor MCP]]"]
 ---
 
@@ -15,8 +15,12 @@ Catálogo **proposto** (nomes e parâmetros finais definidos na implementação)
 > `instance_status`, `instance_stop`, `instance_restart`, `instance_logs`, `world_open`, `client_state`,
 > `world_get_blocks`, `world_set_blocks`, `world_get_entities`, `inspect`, `inventory_insert`, `inventory_extract`,
 > `energy_insert`, `energy_extract`, `command_run`, `time_control`, `wait_ticks`, `player_use`, `player_break`,
-> `screenshot`, `batch_execute`. Renomeações: `fake_player_use` → `player_use`; leituras `inventory_read`/`energy_read`/`fluid_read`
-> ficam cobertas por `inspect`; `wait_until` ainda não existe (use `wait_ticks` + `inspect`). Princípios: ferramentas atômicas + lotes e cenários ([[ADR-010 Granularidade de Ferramentas e Comandos]]); respostas compactas (RNF-07).
+> `gui_open`, `gui_state`, `gui_click`, `gui_button`, `gui_close` (GUI semântica no servidor, [[GUIs e Menus]]),
+> `screenshot`, `batch_execute`, `wait_until`, `check_conditions`, `events_poll`, `snapshot_region`, `snapshot_diff`,
+> `scenario_validate`, `scenario_run`, `scenario_list` (as três de cenário mostram o estado de aprovação, ADR-015),
+> `recording_start`, `recording_stop`, `recording_to_draft` (exploração → rascunho de cenário), `arena_capture`, `spec_coverage`, `scenario_schema`, `guide`.
+> Renomeações: `fake_player_use` → `player_use`; leituras `inventory_read`/`energy_read`/`fluid_read` ficam cobertas por
+> `inspect`. `scenario_run` roda na instância persistente, numa arena reservada e limpa (instância efêmera: pendente). Princípios: ferramentas atômicas + lotes e cenários ([[ADR-010 Granularidade de Ferramentas e Comandos]]); respostas compactas (RNF-07).
 
 ## Instâncias
 | Ferramenta | Descrição | Fase |

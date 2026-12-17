@@ -20,7 +20,9 @@ public enum BugFlags {
     /** Ignora saída cheia e destrói o excedente. */
     VOID_OVERFLOW,
     /** Leva 100 ticks em vez de 200. */
-    FAST_PROCESSING;
+    FAST_PROCESSING,
+    /** A GUI aceita qualquer item na entrada (o filtro de receita só vale para a automação). */
+    GUI_ACCEPTS_ANY;
 
     public static final String PROPERTY = "craftai_example.bugs";
     private static final Set<BugFlags> ACTIVE = parse(System.getProperty(PROPERTY, ""));

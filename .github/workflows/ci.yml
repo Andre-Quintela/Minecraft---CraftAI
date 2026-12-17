@@ -20,10 +20,17 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew build --console=plain
+      - name: Regressão GameTest (cenários do mod de exemplo, sem IA)
+        # Servidor GameTest headless; falha se algum cenário falhar ou se um aprovado divergir do manifesto (ADR-015).
+        # includeUnapproved: enquanto nenhum cenário do mod de exemplo for aprovado (./gradlew craftaiApprove), roda todos.
+        run: ./gradlew :example-mod:craftaiTest -Pcraftai.includeUnapproved=true --console=plain
       - name: Publicar relatórios de teste
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: test-reports
-          path: '**/build/reports/tests/'
+          path: |
+            **/build/reports/tests/
+            example-mod/build/craftai/gametest/
+            example-mod/run/craftai/gametest/crash-reports/
           if-no-files-found: ignore

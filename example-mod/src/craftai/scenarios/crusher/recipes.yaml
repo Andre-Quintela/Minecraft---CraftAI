@@ -1,0 +1,20 @@
+# Receitas (tabela da spec): cada linha vira uma instância de teste
+craftai: 1
+id: craftai_example:crusher/recipes
+title: Cada minério gera o pó correspondente
+spec: docs/features/crusher.md
+covers: [R1]
+arena: { size: [5, 3, 5] }
+timeout_ticks: 300
+parameters:
+  - { name: raw_iron, input: minecraft:raw_iron, output: craftai_example:iron_dust }
+  - { name: deepslate_gold, input: minecraft:deepslate_gold_ore, output: craftai_example:gold_dust }
+  - { name: copper_ore, input: minecraft:copper_ore, output: craftai_example:copper_dust }
+setup:
+  - set_block: { pos: [2, 1, 2], block: craftai_example:crusher }
+  - set_block: { pos: [3, 1, 2], block: craftai_example:creative_generator }
+steps:
+  - insert: { pos: [2, 1, 2], item: "${input}", count: 1, expect: 1 }
+  - assert_eventually:
+      within_ticks: 210
+      that: { inventory: { pos: [2, 1, 2], slot: 1, item: "${output}", equals: 2 } }

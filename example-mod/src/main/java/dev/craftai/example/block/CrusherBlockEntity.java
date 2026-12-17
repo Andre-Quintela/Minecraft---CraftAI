@@ -21,7 +21,7 @@ import net.neoforged.neoforge.transfer.transaction.TransactionContext;
  * Slot 0 = entrada (só aceita minérios com receita), slot 1 = saída (só extração).
  * Comportamento esperado: docs/features/crusher.md.
  */
-public class CrusherBlockEntity extends BlockEntity {
+public class CrusherBlockEntity extends BlockEntity implements net.minecraft.world.MenuProvider {
     public static final int INPUT = 0;
     public static final int OUTPUT = 1;
     public static final int PROCESS_TICKS = 200;
@@ -54,6 +54,45 @@ public class CrusherBlockEntity extends BlockEntity {
     };
 
     private int progress;
+
+    /** Dados sincronizados com o menu (R11): progresso, ciclo, energia, capacidade. */
+    private final net.minecraft.world.inventory.ContainerData menuData = new net.minecraft.world.inventory.ContainerData() {
+        @Override
+        public int get(int index) {
+            return switch (index) {
+                case 0 -> progress;
+                case 1 -> processTicks();
+                case 2 -> energy.getAmountAsInt();
+                case 3 -> ENERGY_CAPACITY;
+                default -> 0;
+            };
+        }
+
+        @Override
+        public void set(int index, int value) {
+            // somente leitura no servidor
+        }
+
+        @Override
+        public int getCount() {
+            return 4;
+        }
+    };
+
+    public net.minecraft.world.inventory.ContainerData menuData() {
+        return menuData;
+    }
+
+    @Override
+    public net.minecraft.network.chat.Component getDisplayName() {
+        return net.minecraft.network.chat.Component.translatable("block.craftai_example.crusher");
+    }
+
+    @Override
+    public net.minecraft.world.inventory.AbstractContainerMenu createMenu(int id, net.minecraft.world.entity.player.Inventory inventory,
+                                                                           net.minecraft.world.entity.player.Player player) {
+        return new dev.craftai.example.menu.CrusherMenu(id, inventory, this);
+    }
 
     public CrusherBlockEntity(BlockPos pos, BlockState state) {
         super(ModContent.CRUSHER_BE.get(), pos, state);

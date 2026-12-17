@@ -23,6 +23,8 @@ public final class ModContent {
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(CraftAIExample.MODID);
     private static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, CraftAIExample.MODID);
+    private static final DeferredRegister<net.minecraft.world.inventory.MenuType<?>> MENUS =
+            DeferredRegister.create(Registries.MENU, CraftAIExample.MODID);
     private static final DeferredRegister<CreativeModeTab> TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, CraftAIExample.MODID);
 
@@ -44,6 +46,10 @@ public final class ModContent {
             BLOCK_ENTITIES.register("creative_generator",
                     () -> new BlockEntityType<>(CreativeGeneratorBlockEntity::new, Set.of(CREATIVE_GENERATOR.get())));
 
+    public static final Supplier<net.minecraft.world.inventory.MenuType<dev.craftai.example.menu.CrusherMenu>> CRUSHER_MENU =
+            MENUS.register("crusher", () -> new net.minecraft.world.inventory.MenuType<>(dev.craftai.example.menu.CrusherMenu::new,
+                    net.minecraft.world.flag.FeatureFlags.VANILLA_SET));
+
     public static final Supplier<CreativeModeTab> TAB = TABS.register("main", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.craftai_example"))
             .icon(() -> CRUSHER_ITEM.get().getDefaultInstance())
@@ -62,6 +68,7 @@ public final class ModContent {
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
         BLOCK_ENTITIES.register(modBus);
+        MENUS.register(modBus);
         TABS.register(modBus);
     }
 }

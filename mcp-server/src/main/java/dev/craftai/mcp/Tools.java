@@ -29,10 +29,13 @@ final class Tools {
     private final AuditLog audit;
     private final McpConfig config;
 
+    private final SessionRecorder recorder;
+
     Tools(InstanceManager instances, AuditLog audit, McpConfig config) {
         this.instances = instances;
         this.audit = audit;
         this.config = config;
+        this.recorder = new SessionRecorder(config.craftaiDir().resolve("sessions"));
     }
 
     List<SyncToolSpecification> all() {
@@ -71,6 +74,7 @@ final class Tools {
                         prop("filter", "string", "Regex aplicada às linhas antes do corte", null)),
                 this::logs));
         addWorldTools(tools);
+        addRecordingTools(tools);
         return tools;
     }
 
@@ -160,6 +164,35 @@ final class Tools {
                 schema(pos("pos"), prop("item", "string", "Ferramenta na mão (padrão: mão vazia)", null),
                         prop("face", "string", faceHelp, null),
                         prop("dimension", "string", DIM_HELP, null)), "pos"));
+        tools.add(forward("gui_open", Methods.MENU_OPEN,
+                "GUI semântica: abre o menu (AbstractContainerMenu) de um bloco para um jogador simulado dedicado, com o "
+                        + "inventário semeado opcionalmente. Primeiro tenta o clique direito real com a mão vazia (código do mod); "
+                        + "se o FakePlayer não abrir tela, cria o menu pelo MenuProvider do bloco. Retorna o tipo do menu, slots "
+                        + "(role block/player, índice usado em gui_click), item no cursor e data slots (progresso, energia...). "
+                        + "Sem pixels: para ver a tela desenhada use o cliente e screenshot.",
+                schema(pos("pos"), inventoryProp(), prop("dimension", "string", DIM_HELP, null)), "pos"));
+        tools.add(forward("gui_state", Methods.MENU_STATE,
+                "Estado do menu aberto por gui_open: slots do bloco (sempre) e do jogador (não vazios, ou todos com "
+                        + "includeEmpty), item no cursor e data slots. Use depois de wait_ticks para ver o progresso pela GUI.",
+                schema(prop("includeEmpty", "boolean", "Incluir slots vazios do inventário do jogador (padrão false)", null),
+                        prop("dimension", "string", DIM_HELP, null))));
+        tools.add(forward("gui_click", Methods.MENU_CLICK,
+                "Clica num slot do menu aberto como o cliente faria (mesmo caminho do pacote de clique). mode: pickup "
+                        + "(button 0 = esquerdo, 1 = direito), quick_move (shift+clique), swap (button = slot da hotbar 0-8, 40 = "
+                        + "mão secundária), throw, pickup_all, clone, quick_craft. slot -999 = fora da janela (solta o cursor). "
+                        + "Retorna o slot antes/depois, o cursor e o estado do menu.",
+                schema(prop("slot", "integer", "Índice do slot no menu (de gui_state)", null),
+                        prop("mode", "string", "Tipo de clique (padrão pickup)",
+                                List.of("pickup", "quick_move", "swap", "throw", "pickup_all", "clone", "quick_craft")),
+                        prop("button", "integer", "Botão/argumento do clique (padrão 0)", null),
+                        prop("dimension", "string", DIM_HELP, null)), "slot"));
+        tools.add(forward("gui_button", Methods.MENU_BUTTON,
+                "Aciona um botão do menu (clickMenuButton, ex.: encantamento, corte do stonecutter, modos de máquina). "
+                        + "Retorna se o menu aceitou e o estado.",
+                schema(prop("id", "integer", "Id do botão", null), prop("dimension", "string", DIM_HELP, null)), "id"));
+        tools.add(forward("gui_close", Methods.MENU_CLOSE,
+                "Fecha o menu aberto (o item no cursor volta ao inventário, como no jogo) e devolve o inventário final do jogador.",
+                schema(prop("dimension", "string", DIM_HELP, null))));
         tools.add(tool("wait_ticks",
                 "Avança exatamente N ticks de jogo e só então responde. Por padrão (fast=true) roda os ticks o mais rápido "
                         + "possível e, se o jogo estava congelado, volta a congelar ao fim — ideal para deixar uma máquina "
@@ -174,6 +207,68 @@ final class Tools {
                             "fast", Json.bool(args, "fast", true));
                     return asObject(instances.call(Methods.TIME_WAIT, p, Duration.ofSeconds(timeoutS + 5)));
                 }));
+        // ---- cenários (F2)
+        ScenarioTools scenarios = new ScenarioTools(instances, config);
+        String scenarioSource = "Fonte: 'path' (YAML em " + ScenarioTools.SCENARIO_DIR + ", relativo ao módulo) ou 'content' (YAML inline, para rascunhos).";
+        tools.add(tool("scenario_validate",
+                "Valida um cenário (formato v1: craftai, id, arena, setup, steps com set_block/fill/insert/extract/energy_insert/"
+                        + "use/break/gui_open/gui_click/gui_button/gui_close/wait/assert/assert_eventually/assert_never/stable/command, parameters) sem executar. Erros vêm com linha "
+                        + "e caminho. " + scenarioSource,
+                schema(prop("path", "string", "Arquivo do cenário", null), prop("content", "string", "YAML do cenário", null)),
+                scenarios::validate));
+        tools.add(tool("scenario_run",
+                "Executa um cenário na instância ao vivo numa arena limpa (posições relativas à arena; y = 0 é o piso). Cada linha "
+                        + "de 'parameters' roda como instância separada. Retorna passou/falhou por instância e, na falha, o passo com "
+                        + "esperado × obtido; grava report.json e junit.xml em run/craftai/reports/. " + scenarioSource,
+                schema(prop("path", "string", "Arquivo do cenário", null), prop("content", "string", "YAML do cenário", null),
+                        pos("origin"), prop("verbose", "boolean", "Incluir o resultado de todos os passos (padrão false)", null)),
+                scenarios::run));
+        tools.add(tool("scenario_list",
+                "Lista os cenários do módulo (" + ScenarioTools.SCENARIO_DIR + ", rascunhos em _drafts/) com ids das instâncias "
+                        + "e se são válidos.",
+                schema(), scenarios::list));
+
+        // ---- snapshots
+        tools.add(forward("snapshot_region", Methods.WORLD_SNAPSHOT,
+                "Guarda o estado de uma região (blocos, NBT das block entities, entidades) com um nome, para comparar depois "
+                        + "com snapshot_diff. Útil para descobrir tudo o que uma ação mudou.",
+                schema(pos("pos"), pos("from"), pos("to"), prop("name", "string", "Nome (padrão 'default')", null),
+                        prop("dimension", "string", DIM_HELP, null))));
+        tools.add(forward("snapshot_diff", Methods.WORLD_DIFF,
+                "Compara a região de um snapshot com o estado atual: blocos alterados (antes → depois), chaves de NBT alteradas "
+                        + "e variação de entidades/itens no chão.",
+                schema(prop("name", "string", "Nome do snapshot (padrão 'default')", null),
+                        prop("limit", "integer", "Máximo de mudanças listadas (padrão 100)", null),
+                        prop("dimension", "string", DIM_HELP, null))));
+
+        // ---- condições tipadas
+        tools.add(forward("check_conditions", Methods.WORLD_CHECK,
+                "Avalia agora condições tipadas e devolve, para cada uma, passed + esperado × obtido. " + CONDITION_HELP,
+                conditionSchema(false)));
+        tools.add(tool("wait_until",
+                "Avança o tempo até TODAS as condições passarem (avaliadas ao fim de cada tick) ou até maxTicks, e para "
+                        + "exatamente no tick em que passaram. Com o jogo congelado é exato e rápido. Retorna satisfied, ticks "
+                        + "decorridos e esperado × obtido. Não satisfazer não é erro (satisfied=false). " + CONDITION_HELP,
+                conditionSchema(true),
+                args -> {
+                    requireArgs(args, "maxTicks");
+                    if (!Json.has(args, "condition") && !Json.has(args, "conditions")) {
+                        throw new ToolException(ErrorCode.INVALID_ARGUMENT, "Informe 'condition' ou 'conditions'.", null);
+                    }
+                    int timeoutS = Math.max(1, Math.min(3600, Json.integer(args, "timeoutSeconds", 120)));
+                    JsonObject p = args.deepCopy();
+                    p.remove("timeoutSeconds");
+                    p.addProperty("timeoutMs", timeoutS * 1000);
+                    return asObject(instances.call(Methods.TIME_WAIT_UNTIL, p, Duration.ofSeconds(timeoutS + 5)));
+                }));
+        tools.add(forward("events_poll",
+                Methods.EVENTS_POLL,
+                "Eventos relevantes do jogo desde o último poll: mensagens WARN/ERROR do log e exceções (com gameTime). "
+                        + "Chame depois de agir para descobrir erros silenciosos do mod.",
+                schema(prop("errorsOnly", "boolean", "Só ERROR/FATAL (padrão false)", null),
+                        prop("after", "integer", "Cursor (seq) a partir do qual ler; padrão: desde o último poll", null),
+                        prop("limit", "integer", "Máximo de eventos (padrão 50)", null))));
+
         // ---- cliente
         tools.add(tool("world_open",
                 "Cliente: cria e entra num mundo de teste singleplayer superflat (criativo, pacífico) em run/craftai/client/saves/. "
@@ -217,7 +312,188 @@ final class Tools {
                 batchSchema(), this::batch));
     }
 
+    // ---------------------------------------------------------------- F2: da exploração ao teste (EP-12)
+
+    // ---------------------------------------------------------------- Resources (com ferramenta equivalente, RNF-14)
+
+    static final String GUIDE = """
+            # CraftAI — guia curto para o agente
+            1. Spec primeiro: docs/features/<feature>.md (regras R1, R2...). spec_coverage mostra regras sem cenário.
+            2. instance_start {type: server} (lógica) ou client + world_open (visual). Mudou Java? instance_restart.
+            3. time_control freeze → monte com batch_execute → wait_ticks N / wait_until → meça com check_conditions/inspect.
+               Mundo de teste plano: chão de grama em y = -60 (coloque blocos em y = -59).
+               GUI: gui_open {pos, inventory} → gui_click {slot, mode} → gui_state (slots, cursor, data slots) → gui_close.
+            4. Para virar regressão: recording_start → explore → recording_stop → recording_to_draft (rascunho em _drafts/),
+               ou escreva o YAML; scenario_validate → scenario_run até passar; confirme que pega o bug.
+            5. Aprovar é humano: ./gradlew craftaiApprove --scenario <id>. Nunca edite cenários approved nem manifest.json.
+            6. Relate por regra: ✅/❌/não verificada, observado × esperado, evidência. Pare após 3 tentativas falhas.
+            7. instance_stop ao terminar.
+            """;
+
+    List<io.modelcontextprotocol.server.McpServerFeatures.SyncResourceSpecification> resources() {
+        SpecCoverage coverage = new SpecCoverage(config);
+        ScenarioTools scenarios = new ScenarioTools(instances, config);
+        return List.of(
+                resource("craftai://guide", "guide", "Guia curto de uso do CraftAI para o agente", "text/markdown", () -> GUIDE),
+                resource("craftai://specs", "specs", "Specs de feature (docs/features) e cobertura de cada regra por cenários "
+                        + "aprovados, não aprovados e rascunhos", "application/json", () -> GSON.toJson(coverage.compute())),
+                resource("craftai://scenarios", "scenarios", "Cenários do módulo com instâncias e estado de aprovação",
+                        "application/json", () -> GSON.toJson(scenarios.list(new JsonObject()))),
+                resource("craftai://scenario-schema", "scenario-schema", "JSON Schema do formato de cenário v1 (passos, campos e "
+                        + "famílias de condição); scenario_validate continua sendo a autoridade", "application/schema+json",
+                        dev.craftai.scenario.ScenarioSchema::json));
+    }
+
+    private static io.modelcontextprotocol.server.McpServerFeatures.SyncResourceSpecification resource(
+            String uri, String name, String description, String mime, java.util.function.Supplier<String> content) {
+        McpSchema.Resource r = McpSchema.Resource.builder().uri(uri).name(name).description(description).mimeType(mime).build();
+        return new io.modelcontextprotocol.server.McpServerFeatures.SyncResourceSpecification(r, (exchange, req) ->
+                new McpSchema.ReadResourceResult(List.of(new McpSchema.TextResourceContents(uri, mime, content.get()))));
+    }
+
+    private void addRecordingTools(List<SyncToolSpecification> tools) {
+        SpecCoverage coverage = new SpecCoverage(config);
+        tools.add(tool("spec_coverage",
+                "Cobertura das specs de feature (docs/features/*.md): para cada regra (R1, R2...), os cenários que a cobrem "
+                        + "(aprovados, não aprovados, rascunhos) e a lista de regras sem cenário. Mesmo conteúdo do Resource craftai://specs.",
+                schema(), args -> coverage.compute()));
+        tools.add(tool("scenario_schema",
+                "JSON Schema (draft 2020-12) do formato de cenário v1: passos, campos e famílias de condição. Mesmo conteúdo do "
+                        + "Resource craftai://scenario-schema e de docs/schema/scenario-v1.schema.json. Para validar, use scenario_validate.",
+                schema(), args -> dev.craftai.scenario.ScenarioSchema.generate()));
+        tools.add(tool("guide", "Guia curto de uso do CraftAI (mesmo conteúdo do Resource craftai://guide).", schema(),
+                args -> Json.obj("guide", GUIDE)));
+        tools.add(tool("recording_start",
+                "Começa a gravar a sessão exploratória: cada chamada de ferramenta (inclusive dentro de batch_execute e através de "
+                        + "reinícios) vai para run/craftai/sessions/<id>/trace.jsonl. Grave com o jogo congelado para o rascunho "
+                        + "reproduzir os ticks exatamente.",
+                schema(prop("name", "string", "Nome curto da sessão (ex.: crusher-r1)", null)),
+                args -> recorder.start(Json.str(args, "name", null))));
+        tools.add(tool("recording_stop", "Encerra a gravação ativa e informa quantas chamadas foram gravadas.", schema(),
+                args -> recorder.stop()));
+        tools.add(tool("arena_capture",
+                "Captura a montagem de uma região como arena de cenário (ADR-025): até maxStepBlocks blocos vira passos set_block "
+                        + "(com estado e NBT); acima disso, structure template .nbt em src/craftai/structures/<ns>/<caminho>.nbt (fora do "
+                        + "jar do mod) com resumo textual. Inclua a camada do chão: ela vira o piso da arena. Retorna o trecho YAML.",
+                schema(pos("from"), pos("to"), prop("name", "string", "Id da estrutura, se virar .nbt (ex.: meumod:arenas/crusher_powered)", null),
+                        prop("mode", "string", "auto (padrão), steps ou structure", List.of("auto", "steps", "structure")),
+                        prop("maxStepBlocks", "integer", "Limite de blocos para gerar passos em vez de .nbt (padrão 32)", null),
+                        prop("overwrite", "boolean", "Sobrescrever .nbt existente (padrão false)", null),
+                        prop("dimension", "string", DIM_HELP, null)),
+                this::captureArena));
+        tools.add(tool("recording_to_draft",
+                "Converte uma gravação em rascunho de cenário YAML em src/craftai/scenarios/_drafts/: posições viram relativas a "
+                        + "uma arena calculada, esperas viram wait, leituras (inspect, world_get_entities, check_conditions, "
+                        + "wait_until) viram asserções candidatas com os valores observados. Valida o YAML gerado. Revise e rode "
+                        + "scenario_run antes de propor aprovação ao humano.",
+                schema(prop("id", "string", "Id do cenário (namespace:caminho, ex.: meumod:crusher/r1)", null),
+                        prop("recording", "string", "Id da gravação (padrão: a última)", null),
+                        prop("title", "string", "Título do cenário", null),
+                        prop("spec", "string", "Spec (ex.: docs/features/crusher.md)", null),
+                        prop("covers", "array", "Regras cobertas (ex.: [\"R1\"])", null),
+                        prop("overwrite", "boolean", "Sobrescrever rascunho existente (padrão false)", null)),
+                this::toDraft));
+    }
+
+    private JsonObject captureArena(JsonObject args) {
+        if (!(Json.has(args, "from") && Json.has(args, "to"))) {
+            throw new ToolException(ErrorCode.INVALID_ARGUMENT, "Informe from e to (região a capturar).",
+                    "Inclua a camada do chão (grama em y = -60 no mundo de teste) para ela virar o piso da arena.");
+        }
+        JsonObject r = asObject(instances.call(Methods.WORLD_CAPTURE, args, Duration.ofSeconds(60)));
+        StringBuilder yaml = new StringBuilder();
+        JsonArray size = r.getAsJsonArray("arenaSize");
+        if ("structure".equals(Json.str(r, "mode", ""))) {
+            String id = Json.str(r, "structure", "");
+            String ns = id.substring(0, id.indexOf(':'));
+            String path = id.substring(id.indexOf(':') + 1);
+            java.nio.file.Path file = config.moduleDir().resolve(dev.craftai.scenario.ApprovalManifest.STRUCTURES_DIR)
+                    .resolve(ns).resolve(path + ".nbt").normalize();
+            if (!file.startsWith(config.moduleDir())) throw new ToolException(ErrorCode.INVALID_ARGUMENT, "Nome de estrutura inválido: " + id, null);
+            if (java.nio.file.Files.exists(file) && !Json.bool(args, "overwrite", false)) {
+                throw new ToolException(ErrorCode.INVALID_ARGUMENT, "Estrutura já existe: " + file,
+                        "Use overwrite=true (se um cenário aprovado a usa, ele passa a 'teste modificado') ou outro nome.");
+            }
+            try {
+                java.nio.file.Files.createDirectories(file.getParent());
+                java.nio.file.Files.write(file, java.util.Base64.getDecoder().decode(r.remove("nbtBase64").getAsString()));
+            } catch (java.io.IOException e) {
+                throw new ToolException(ErrorCode.INTERNAL_ERROR, "Falha ao gravar " + file + ": " + e.getMessage(), null);
+            }
+            r.addProperty("file", config.moduleDir().relativize(file).toString().replace('\\', '/'));
+            yaml.append("arena: { structure: ").append(id).append(" }   # tamanho ").append(size).append('\n');
+        } else {
+            yaml.append("arena: { size: ").append(size).append(" }\n").append("setup:\n");
+            for (JsonElement st : r.getAsJsonArray("steps")) {
+                JsonObject body = st.getAsJsonObject().getAsJsonObject("set_block");
+                yaml.append("  - set_block: ").append(GSON_COMPACT.toJson(body)).append('\n');
+            }
+            r.remove("steps");
+        }
+        r.addProperty("yaml", yaml.toString());
+        r.addProperty("nextStep", "Cole o trecho 'yaml' no cenário (posições relativas ao canto mínimo da região; y = 0 é o piso).");
+        return r;
+    }
+
+    private static final com.google.gson.Gson GSON_COMPACT = new com.google.gson.GsonBuilder().disableHtmlEscaping().create();
+
+    private JsonObject toDraft(JsonObject args) {
+        requireArgs(args, "id");
+        String id = Json.str(args, "id", "");
+        if (!dev.craftai.scenario.ScenarioFormat.ID.matcher(id).matches()) {
+            throw new ToolException(ErrorCode.INVALID_ARGUMENT, "Id inválido: " + id, "Use namespace:caminho em minúsculas, ex.: meumod:crusher/r1.");
+        }
+        String recording = Json.str(args, "recording", null);
+        if (recording == null) recording = recorder.lastId();
+        if (recording == null) {
+            throw new ToolException(ErrorCode.INVALID_ARGUMENT, "Nenhuma gravação encontrada.", "Use recording_start, explore e recording_stop.");
+        }
+        List<String> covers = new ArrayList<>();
+        if (args.has("covers") && args.get("covers").isJsonArray()) args.getAsJsonArray("covers").forEach(c -> covers.add(c.getAsString()));
+        DraftGenerator.Draft d = DraftGenerator.generate(recorder.load(recording), recording, id,
+                Json.str(args, "title", null), Json.str(args, "spec", null), covers);
+        java.nio.file.Path file = config.moduleDir().resolve(ScenarioTools.SCENARIO_DIR).resolve("_drafts")
+                .resolve(id.substring(id.indexOf(':') + 1) + ".yaml").normalize();
+        if (java.nio.file.Files.exists(file) && !Json.bool(args, "overwrite", false)) {
+            throw new ToolException(ErrorCode.INVALID_ARGUMENT, "Rascunho já existe: " + file, "Use overwrite=true ou outro id.");
+        }
+        try {
+            java.nio.file.Files.createDirectories(file.getParent());
+            java.nio.file.Files.writeString(file, d.yaml(), java.nio.charset.StandardCharsets.UTF_8);
+        } catch (java.io.IOException e) {
+            throw new ToolException(ErrorCode.INTERNAL_ERROR, "Falha ao gravar " + file + ": " + e.getMessage(), null);
+        }
+        String rel = config.moduleDir().relativize(file).toString().replace('\\', '/');
+        var compiled = dev.craftai.scenario.ScenarioCompiler.compile(d.yaml(), rel);
+        JsonArray problems = new JsonArray();
+        compiled.problems().forEach(p -> problems.add(p.toString()));
+        JsonArray notes = new JsonArray();
+        d.notes().forEach(notes::add);
+        return Json.obj("draft", rel, "recording", recording, "steps", d.steps(), "valid", compiled.ok(),
+                "problems", problems.isEmpty() ? null : problems, "notes", notes.isEmpty() ? null : notes,
+                "arenaOrigin", Json.pos(d.origin()[0], d.origin()[1], d.origin()[2]),
+                "arenaSize", Json.pos(d.size()[0], d.size()[1], d.size()[2]),
+                "nextStep", "Revise o arquivo (asserções candidatas usam valores observados), rode scenario_run {path: \"" + rel
+                        + "\"} e, passando, mova-o para fora de _drafts/ e peça ao humano: ./gradlew craftaiApprove --scenario " + id);
+    }
+
     private final Map<String, Function<JsonObject, JsonObject>> bodies = new LinkedHashMap<>();
+
+    private static JsonObject withoutImage(JsonObject result) {
+        if (result == null || !result.has(IMAGE_KEY)) return result;
+        JsonObject copy = result.deepCopy();
+        copy.remove(IMAGE_KEY);
+        return copy;
+    }
+
+    /** gameTime da resposta, quando houver (auditoria). */
+    private static Long tickOf(JsonObject result) {
+        if (result == null) return null;
+        for (String k : new String[] {"gameTime", "tick"}) {
+            if (result.has(k) && result.get(k).isJsonPrimitive() && result.getAsJsonPrimitive(k).isNumber()) return result.get(k).getAsLong();
+        }
+        return null;
+    }
     /** Chave interna: imagem PNG em Base64 que o wrapper converte em ImageContent. */
     private static final String IMAGE_KEY = "__imagePngBase64";
 
@@ -241,13 +517,17 @@ final class Tools {
                 r.addProperty("message", "Ferramenta não permitida em lote: " + name);
             } else {
                 try {
-                    r.add("result", body.apply(actionArgs));
+                    JsonObject res = body.apply(actionArgs);
+                    r.add("result", res);
+                    recorder.record(name, actionArgs, withoutImage(res), null);
                 } catch (ToolException ex) {
                     r.addProperty("error", ex.code.name());
                     r.addProperty("message", ex.getMessage());
+                    recorder.record(name, actionArgs, null, ex.code.name());
                 } catch (RpcException ex) {
                     r.addProperty("error", ex.code().name());
                     r.addProperty("message", ex.getMessage());
+                    recorder.record(name, actionArgs, null, ex.code().name());
                 }
             }
             results.add(r);
@@ -291,6 +571,33 @@ final class Tools {
         p.put("minItems", 3);
         p.put("maxItems", 3);
         return Map.entry(name, p);
+    }
+
+    private static final String CONDITION_HELP = "Condição = objeto com UMA família: "
+            + "{block:{pos,is?,properties?,air?}} | {inventory:{pos,side?,slot?,item?,empty?,N}} | {energy:{pos,side?,N}} | "
+            + "{fluid:{pos,side?,tank?,fluid?,empty?,N}} (mB) | "
+            + "{entities:{from,to | pos,radius?, type?, item?, N}} (padrão ≥1) | {nbt:{pos,path:'a.b[0].c',equals?|N}} | "
+            + "{logs:{level?:ERROR|WARN, regex?, N}} (padrão: nenhum) | "
+            + "{gui:{open?, type?, slot?|carried:true|data:i, item?, empty?, N}} (menu aberto por gui_open). "
+            + "N = equals|min|max|less_than|greater_than. "
+            + "\"not\": true inverte. Posições absolutas (ou relativas a 'origin').";
+
+    private static Map<String, Object> conditionSchema(boolean withWait) {
+        Map<String, Object> cond = new LinkedHashMap<>();
+        cond.put("type", "object");
+        cond.put("description", "Condição tipada (ver descrição da ferramenta)");
+        Map<String, Object> s = schema(pos("origin"), prop("dimension", "string", DIM_HELP, null));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> props = (Map<String, Object>) s.get("properties");
+        props.put("condition", cond);
+        props.put("conditions", Map.of("type", "array", "items", cond, "description", "Várias condições (todas precisam passar)"));
+        if (withWait) {
+            props.put("maxTicks", Map.of("type", "integer", "description", "Limite de ticks (obrigatório, máx. 72000)"));
+            props.put("fast", Map.of("type", "boolean", "description", "Avançar o mais rápido possível (padrão true)"));
+            props.put("timeoutSeconds", Map.of("type", "integer", "description", "Limite em segundos de relógio (padrão 120)"));
+            s.put("required", List.of("maxTicks"));
+        }
+        return s;
     }
 
     private static Map<String, Object> batchSchema() {
@@ -422,7 +729,8 @@ final class Tools {
             String instanceId = inst == null ? null : inst.id;
             try {
                 JsonObject result = body.apply(args);
-                audit.record(name, args, instanceId, "ok", (System.nanoTime() - t0) / 1_000_000);
+                audit.record(name, args, instanceId, "ok", (System.nanoTime() - t0) / 1_000_000, tickOf(result));
+                recorder.record(name, args, withoutImage(result), null);
                 String image = null;
                 if (result.has(IMAGE_KEY)) {
                     image = result.get(IMAGE_KEY).getAsString();
@@ -432,16 +740,19 @@ final class Tools {
                 if (image != null) builder.addContent(new McpSchema.ImageContent(null, image, "image/png"));
                 return builder.build();
             } catch (ToolException e) {
-                audit.record(name, args, instanceId, e.code.name(), (System.nanoTime() - t0) / 1_000_000);
+                audit.record(name, args, instanceId, e.code.name(), (System.nanoTime() - t0) / 1_000_000, null);
+                recorder.record(name, args, null, e.code.name());
                 JsonObject err = Json.obj("error", e.code.name(), "message", e.getMessage(),
                         "nextStep", e.nextStep, "details", e.details);
                 return McpSchema.CallToolResult.builder().addTextContent(GSON.toJson(err)).isError(true).build();
             } catch (RpcException e) {
-                audit.record(name, args, instanceId, e.code().name(), (System.nanoTime() - t0) / 1_000_000);
+                audit.record(name, args, instanceId, e.code().name(), (System.nanoTime() - t0) / 1_000_000, null);
+                recorder.record(name, args, null, e.code().name());
                 JsonObject err = Json.obj("error", e.code().name(), "message", e.getMessage());
                 return McpSchema.CallToolResult.builder().addTextContent(GSON.toJson(err)).isError(true).build();
             } catch (RuntimeException e) {
-                audit.record(name, args, instanceId, "INTERNAL_ERROR", (System.nanoTime() - t0) / 1_000_000);
+                audit.record(name, args, instanceId, "INTERNAL_ERROR", (System.nanoTime() - t0) / 1_000_000, null);
+                recorder.record(name, args, null, "INTERNAL_ERROR");
                 JsonObject err = Json.obj("error", ErrorCode.INTERNAL_ERROR.name(), "message", e.toString());
                 return McpSchema.CallToolResult.builder().addTextContent(GSON.toJson(err)).isError(true).build();
             }
@@ -459,11 +770,27 @@ final class Tools {
         return s;
     }
 
+    private static Map.Entry<String, Map<String, Object>> inventoryProp() {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("type", "object");
+        item.put("properties", Map.of(
+                "item", Map.of("type", "string", "description", "Id do item"),
+                "count", Map.of("type", "integer", "description", "Quantidade (padrão 1)"),
+                "slot", Map.of("type", "integer", "description", "Slot do inventário 0-35 (padrão: a posição na lista)")));
+        item.put("required", List.of("item"));
+        Map<String, Object> p = new LinkedHashMap<>();
+        p.put("type", "array");
+        p.put("description", "Inventário inicial do jogador (substitui o atual). Ex.: [{item: minecraft:raw_iron, count: 16}]");
+        p.put("items", item);
+        return Map.entry("inventory", p);
+    }
+
     private static Map.Entry<String, Map<String, Object>> prop(String name, String type, String description, List<String> enumValues) {
         Map<String, Object> p = new LinkedHashMap<>();
         p.put("type", type);
         p.put("description", description);
         if (enumValues != null) p.put("enum", enumValues);
+        if (type.equals("array")) p.put("items", Map.of("type", "string"));
         return Map.entry(name, p);
     }
 

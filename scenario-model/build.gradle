@@ -1,0 +1,20 @@
+// Formato de cenário do CraftAI (ADR-012, ADR-024): YAML → JSON validado, com erros por caminho e linha.
+// Usado pelo servidor MCP (scenario_validate/scenario_run) e pelo plugin Gradle (compila cenários para o jogo).
+plugins { id 'java-library' }
+
+dependencies {
+    api "com.google.code.gson:gson:${gson_version}"
+    implementation "org.yaml:snakeyaml:${snakeyaml_version}"
+    testImplementation platform("org.junit:junit-bom:${junit_version}")
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// Também compilado pelo plugin Gradle (Java 17).
+tasks.withType(JavaCompile).configureEach { options.release = 17 }
+
+// ./gradlew :scenario-model:test -Pcraftai.updateSchema=true regrava docs/schema/scenario-v1.schema.json.
+tasks.named('test') {
+    systemProperty 'craftai.updateSchema', providers.gradleProperty('craftai.updateSchema').getOrElse('false')
+    inputs.files(rootProject.fileTree('docs/schema')).withPropertyName('publishedSchema')
+}

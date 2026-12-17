@@ -1,0 +1,21 @@
+# R6/R7: regras da capability de itens e de energia
+craftai: 1
+id: craftai_example:crusher/automation
+title: Automação só insere minério na entrada e só extrai da saída
+spec: docs/features/crusher.md
+covers: [R6, R7]
+arena: { size: [5, 3, 5] }
+timeout_ticks: 300
+setup:
+  - set_block: { pos: [2, 1, 2], block: craftai_example:crusher }
+  - set_block: { pos: [3, 1, 2], block: craftai_example:creative_generator }
+steps:
+  - insert: { pos: [2, 1, 2], item: minecraft:dirt, count: 4, expect: 0 }
+  - insert: { pos: [2, 1, 2], item: craftai_example:iron_dust, count: 1, expect: 0 }
+  - insert: { pos: [2, 1, 2], item: minecraft:raw_copper, count: 2, expect: 2 }
+  - extract: { pos: [2, 1, 2], slot: 0, count: 1, expect: 0 }
+  - energy_extract: { pos: [2, 1, 2], amount: 100, expect: 0 }
+  - assert_eventually:
+      within_ticks: 210
+      that: { inventory: { pos: [2, 1, 2], slot: 1, item: craftai_example:copper_dust, equals: 2 } }
+  - extract: { pos: [2, 1, 2], item: craftai_example:copper_dust, count: 5, expect: 2 }

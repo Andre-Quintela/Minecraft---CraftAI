@@ -19,16 +19,16 @@ RF-31, RF-32
 
 ## Histórias
 ### HS-13.1 — Como desenvolvedor, quero aprovar cenários com um comando
-- [ ] `./gradlew craftaiApprove --scenario <id>` atualiza o manifesto com hashes do cenário e dos assets.
+- [x] `./gradlew craftaiApprove --scenario <id>` atualiza o manifesto com hashes do cenário e dos assets.
 
 ### HS-13.2 — Como desenvolvedor, quero ser avisado quando um aprovado mudar
-- [ ] Execução local e CI marcam "teste modificado" e falham na regressão ([[Regressão e CI]]).
+- [x] Execução local e CI marcam "teste modificado" e falham na regressão ([[Regressão e CI]]).
 
 ### HS-13.3 — Como agente, quero ver a cobertura das specs
-- [ ] Resource `craftai://specs` lista regras sem cenário.
+- [x] Resource `craftai://specs` lista regras sem cenário. *(e a ferramenta equivalente `spec_coverage`)*
 
 ### HS-13.4 — Como desenvolvedor, quero recomendações de proteção extra
-- [ ] Documentação de CODEOWNERS e de regras de permissão do agente ([[Proteção de Testes Aprovados]]).
+- [x] Documentação de CODEOWNERS e de regras de permissão do agente ([[Proteção de Testes Aprovados]]).
 
 ## Dependências
 [[EP-10 Formato de Cenário e Intérprete GameTest]]

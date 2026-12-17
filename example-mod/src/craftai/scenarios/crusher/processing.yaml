@@ -1,0 +1,31 @@
+# Spec: docs/features/crusher.md — R1 (2 pós por minério em 200 ticks) e R2 (20 FE/tick)
+craftai: 1
+id: craftai_example:crusher/processing
+title: Um minério vira dois pós consumindo exatamente 4000 FE
+spec: docs/features/crusher.md
+covers: [R1, R2, R10]
+arena: { size: [5, 3, 5] }
+timeout_ticks: 400
+setup:
+  - set_block: { pos: [2, 1, 2], block: craftai_example:crusher }
+steps:
+  - energy_insert: { pos: [2, 1, 2], amount: 1000, expect: 1000 }
+  - energy_insert: { pos: [2, 1, 2], amount: 1000, expect: 1000 }
+  - energy_insert: { pos: [2, 1, 2], amount: 1000, expect: 1000 }
+  - energy_insert: { pos: [2, 1, 2], amount: 1100, expect: 1000 }   # máx. 1000 FE por inserção (R7)
+  - energy_insert: { pos: [2, 1, 2], amount: 100, expect: 100 }
+  - insert: { pos: [2, 1, 2], item: minecraft:raw_iron, count: 1, expect: 1 }
+  - wait: 1
+  - assert: { block: { pos: [2, 1, 2], properties: { lit: "true" } } }
+  - assert_never:
+      for_ticks: 190
+      that: { inventory: { pos: [2, 1, 2], item: craftai_example:iron_dust } }
+  - assert_eventually:
+      within_ticks: 20
+      that: { inventory: { pos: [2, 1, 2], slot: 1, item: craftai_example:iron_dust, equals: 2 } }
+  - assert:
+      - { inventory: { pos: [2, 1, 2], slot: 0, empty: true } }
+      - { energy: { pos: [2, 1, 2], equals: 100 } }
+      - { logs: { level: ERROR } }
+  - wait: 2
+  - assert: { block: { pos: [2, 1, 2], properties: { lit: "false" } } }

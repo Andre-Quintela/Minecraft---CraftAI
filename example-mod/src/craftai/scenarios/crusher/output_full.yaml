@@ -1,0 +1,20 @@
+# R4: saída sem espaço para 2 pós bloqueia o processamento
+craftai: 1
+id: craftai_example:crusher/output_full
+title: Saída com 63 pós bloqueia (exige espaço para a saída completa)
+spec: docs/features/crusher.md
+covers: [R4]
+arena: { size: [5, 3, 5] }
+timeout_ticks: 300
+setup:
+  - set_block:
+      pos: [2, 1, 2]
+      block: 'craftai_example:crusher{energy:{energy:10000},items:{stacks:[{count:1,id:"minecraft:raw_iron"},{count:63,id:"craftai_example:iron_dust"}]}}'
+steps:
+  - assert_never:
+      for_ticks: 220
+      that: { inventory: { pos: [2, 1, 2], item: craftai_example:iron_dust, min: 64 } }
+  - assert:
+      - { inventory: { pos: [2, 1, 2], slot: 0, item: minecraft:raw_iron, equals: 1 } }
+      - { nbt: { pos: [2, 1, 2], path: progress, equals: 0 } }
+      - { energy: { pos: [2, 1, 2], equals: 10000 } }

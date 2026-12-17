@@ -3,7 +3,7 @@ tipo: arquitetura
 status: aceito
 tags: [craftai, tipo/arquitetura]
 criado: 2026-12-16
-atualizado: 2026-12-16
+atualizado: 2026-12-17
 relacionados: ["[[Relatórios]]", "[[Auditoria e Reprodutibilidade]]", "[[Isolamento de Mundos]]"]
 ---
 
@@ -11,15 +11,13 @@ relacionados: ["[[Relatórios]]", "[[Auditoria e Reprodutibilidade]]", "[[Isolam
 
 ## No repositório do mod (versionado)
 ```
-src/gametest/                       # source set de teste (nome a confirmar com o plugin)
-└── resources/
-    ├── craftai/
-    │   ├── scenarios/              # cenários aprovados e rascunhos
-    │   │   ├── crusher/basic_processing.yaml
-    │   │   └── _drafts/
-    │   ├── manifest.json           # hashes dos cenários aprovados (ADR-015)
-    │   └── golden/                 # golden images (F4)
-    └── data/<modid>/structure/     # structure templates (.nbt) das arenas
+src/craftai/                        # fora dos source sets Java: o plugin compila para build/craftai/
+├── scenarios/                      # cenários (aprovados e não aprovados)
+│   ├── crusher/processing.yaml
+│   └── _drafts/                    # rascunhos: não vão para o jogo
+├── manifest.json                   # hashes dos cenários aprovados (ADR-015)
+└── golden/                         # golden images (F4)
+src/main/resources/data/<modid>/structure/   # structure templates (.nbt) das arenas
 docs/features/                      # specs de feature (ADR-016)
 ```
 
@@ -33,7 +31,7 @@ run/craftai/
 │   ├── summary.md / summary.json   # resumo para o agente
 │   ├── junit.xml
 │   ├── report.html                 # F3
-│   ├── run.json                    # versões, seed, configuração, hashes (RNF-12)
+│   ├── run.json                    # versões, seed, configuração, hashes (RNF-12) — hoje em <mod>/build/craftai/runs/
 │   └── evidence/<step>/            # screenshots, snapshots, trechos de log
 ├── sessions/<session-id>/
 │   ├── trace.jsonl                 # ações da exploração (base do rascunho)

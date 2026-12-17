@@ -3,7 +3,7 @@ tipo: testes
 status: proposto
 tags: [craftai, tipo/testes]
 criado: 2026-12-16
-atualizado: 2026-12-16
+atualizado: 2026-12-17
 relacionados: ["[[ADR-013 IA Não Reprova Regressão]]", "[[Modelo de Cenário]]", "[[EP-11 Asserções Tipadas]]"]
 ---
 
@@ -22,6 +22,13 @@ Somente estas asserções podem reprovar regressão ([[ADR-013 IA Não Reprova R
 | **Temporais** | `eventually` (até N ticks); `never` (durante N ticks); `stable` (inalterado por N ticks) | F2 |
 | **Cliente / GUI** | slot exibido contém X; dado do menu exibido = valor do servidor | F3 |
 | **Visual** | similaridade com golden image ≥ limiar, em cena de captura | F4 |
+
+## Estado (2026-12-16)
+Todas as famílias de F2 implementadas em `Conditions` (ponte), com a mesma forma em `check_conditions`, `wait_until` e
+cenários: `block`, `inventory`, `energy`, `fluid` (mB), `entities`, `nbt` (caminho `a.b[0].c`) e `logs`; temporais
+`assert_eventually`, `assert_never` e `stable`. Desde 2026-12-17 também `gui` (menu aberto por `gui_open`):
+`{gui: {open?, type?, slot? | carried: true | data: i, item?, empty?, N}}` — a parte de servidor da família
+"Cliente / GUI" de F3 (o valor exibido na tela do cliente continua pendente). "Campo de inspetor" fica para a API de inspetores (F4).
 
 ## Resultado de uma asserção
 ```json

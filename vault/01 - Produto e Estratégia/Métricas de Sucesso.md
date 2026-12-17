@@ -3,7 +3,7 @@ tipo: metricas
 status: aceito
 tags: [craftai, tipo/metricas]
 criado: 2026-12-16
-atualizado: 2026-12-16
+atualizado: 2026-12-17
 relacionados: ["[[Escopo do MVP]]", "[[Requisitos Não Funcionais]]"]
 ---
 
@@ -19,7 +19,7 @@ relacionados: ["[[Escopo do MVP]]", "[[Requisitos Não Funcionais]]"]
 | Validações concluídas sem intervenção humana | ≥ 70% das features do mod de exemplo | Log de sessões |
 | Tempo do pedido até a validação no jogo | < 5 min para uma máquina simples (hipótese a calibrar) | Timestamps da auditoria |
 | Cenários de regressão gerados a partir da exploração | ≥ 1 por feature | Contagem no repositório |
-| Taxa de testes flaky | < 1% (RNF-02) | 100 reexecuções da suíte |
+| Taxa de testes flaky | < 1% (RNF-02) | 100 reexecuções da suíte — **medido em 2026-12-17: 0/1000** (mod de exemplo, local) |
 | Duração da suíte em CI | < 5 min para 20 cenários | Tempo do job |
 | Tempo da instalação até o primeiro teste | < 15 min (RNF-11) | Teste com usuário novo |
 | Adoção externa (pós-MVP) | Primeiros usuários externos | Estrelas, issues, downloads |

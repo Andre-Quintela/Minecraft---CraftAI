@@ -9,8 +9,14 @@ version = '0.1.0-SNAPSHOT'
 // Compila com a JVM do Gradle, mirando Java 17 (mínimo suportado pelo Gradle 9).
 tasks.withType(JavaCompile).configureEach { options.release = 17; options.encoding = "UTF-8" }
 
+// O compilador de cenários (módulo scenario-model) é compartilhado com o servidor MCP: o plugin é um included build,
+// então compila as mesmas fontes em vez de depender do projeto.
+sourceSets.main.java.srcDir '../scenario-model/src/main/java'
+
 dependencies {
     compileOnly 'net.neoforged:moddev-gradle:2.0.150'
+    implementation 'com.google.code.gson:gson:2.11.0'
+    implementation 'org.yaml:snakeyaml:2.3'
 }
 
 gradlePlugin {

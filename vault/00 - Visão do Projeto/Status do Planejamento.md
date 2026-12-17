@@ -3,7 +3,7 @@ tipo: status
 status: vivo
 tags: [craftai, tipo/status]
 criado: 2026-12-16
-atualizado: 2026-12-16
+atualizado: 2026-12-17
 relacionados: ["[[Índice de ADRs]]", "[[Registro de Riscos]]"]
 ---
 
@@ -54,11 +54,11 @@ Nota viva: registra o estado das decisões, das dúvidas em aberto e dos critér
 
 ## Dúvidas em aberto
 - [ ] Exemplos reais de bugs do usuário (não fornecidos; enriqueceriam [[Casos de Uso]]).
-- [ ] Tempos reais de inicialização via Gradle em 26.1 (medir no spike da F0; afeta RNF-01).
-- [ ] Interação de `/tick freeze` com o executor de GameTest (spike na F1/F2; R-02).
-- [ ] Schema exato de `test_instance`/`test_environment` na 26.1 (verificar no código, não só na doc).
-- [ ] Como passar screenshots ao agente com menor custo de tokens (inline × arquivo).
-- [ ] Biblioteca WebSocket dentro do jogo (Netty do Minecraft é hipótese) — spike da F0, não muda a ADR-023.
+- [x] Tempos reais de inicialização via Gradle em 26.1 — servidor dedicado pronto em ~13 s com o build em cache (`instance_start`, medido em 2026-12-17); a regressão completa (`craftaiTest`, 11 testes) leva ~40 s de ponta a ponta.
+- [x] Interação de `/tick freeze` com o executor de GameTest — não há conflito: o tick do cenário acompanha o `gameTime` (idempotente por tick); ao vivo, com o jogo congelado, o runner avança por step exato; no servidor de GameTest o tempo corre normal. Ver [[Modelo de Cenário]].
+- [x] Schema exato de `test_instance`/`test_environment` na 26.1 — resolvido com tipo próprio `craftai:scenario` registrado em código, sem datapack. Ver [[Integração com GameTest Nativo]].
+- [x] Como passar screenshots ao agente com menor custo de tokens — os dois: `screenshot` grava o PNG em `run/craftai/evidence/screenshots/` e devolve inline por padrão (`inline: false` só devolve o caminho).
+- [x] Biblioteca WebSocket dentro do jogo — `java.net.http.WebSocket` do JDK (cliente, no jogo), sem dependência extra; o servidor MCP usa Java-WebSocket.
 
 ## Critérios de conclusão do planejamento
 - [x] Visão de produto aprovada → [[Visão do Produto]]

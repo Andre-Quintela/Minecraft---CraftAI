@@ -3,7 +3,7 @@ tipo: seguranca
 status: aceito
 tags: [craftai, tipo/seguranca]
 criado: 2026-12-16
-atualizado: 2026-12-16
+atualizado: 2026-12-17
 relacionados: ["[[ADR-019 Isolamento e Segurança da Ponte]]", "[[Persistência, Logs e Evidências]]"]
 ---
 
@@ -24,3 +24,10 @@ Campos obrigatórios: horário, sessão, instância, tick, ferramenta, parâmetr
 - Sistema operacional e topologia.
 
 Meta: qualquer falha pode ser reexecutada com `craftaiTest --replay <run-id>` (RNF-12).
+
+**Implementado (2026-12-17):** o `craftaiReport` grava `build/craftai/runs/<run-id>/run.json` (MC, NeoForge, commit git,
+seleção, repetição, propriedades JVM como bugs plantados, arquivos de cenário, falhas com mensagem) e copia os cenários
+compilados usados, `report.html` e `junit.xml`. `./gradlew craftaiTest -Pcraftai.replay=<run-id>` reexecuta com essa
+cópia e esses parâmetros sobre o código **atual** do mod (é o que se quer depois de uma correção), sem recompilar
+cenários; o novo registro aponta `replayOf`. Ficam as 20 execuções mais recentes. Ainda não registrados: Java, SO,
+hashes de estruturas e golden images.

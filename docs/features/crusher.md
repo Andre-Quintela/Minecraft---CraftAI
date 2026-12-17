@@ -6,7 +6,7 @@ status: aceito
 cenarios: []
 tags: [craftai, tipo/spec]
 criado: 2026-12-16
-atualizado: 2026-12-16
+atualizado: 2026-12-17
 ---
 
 # Feature: Triturador (Crusher)
@@ -29,6 +29,10 @@ Transforma minério (ou minério bruto) em pó, dobrando o rendimento, ao custo 
 - **R8 — Persistência:** itens, energia e progresso são salvos no NBT (`items`, `energy`, `progress`) e restaurados ao recarregar.
 - **R9 — Quebra:** ao quebrar o bloco, entrada e saída são derrubadas no mundo; o próprio bloco cai (com picareta).
 - **R10 — Estado visual:** `lit=true` enquanto processa (consumindo energia); `lit=false` caso contrário.
+- **R11 — GUI:** clique direito com a mão vazia (sem agachar) abre o menu do triturador: slot 0 = entrada, 1 = saída,
+  2–37 = inventário do jogador. Shift+clique num minério com receita o leva à entrada; itens sem receita **não** entram
+  na entrada (nem por shift+clique nem com o cursor); a saída só permite retirar. O menu sincroniza progresso, ciclo,
+  energia e capacidade (data slots 0–3) com o block entity.
 
 ## Receitas
 | Entrada | Saída |
@@ -64,10 +68,25 @@ Ativados por `-Dcraftai_example.bugs=<lista>` (no MCP: `instance_start` com
 | `progress_not_saved` | progresso não vai para o NBT | R8 |
 | `void_overflow` | ignora saída cheia e destrói o excedente | R4 |
 | `fast_processing` | ciclo de 100 ticks | R1 |
+| `gui_accepts_any` | a GUI aceita qualquer item na entrada | R11 |
 
 ## Fora do escopo
-- GUI/menu do triturador (F3: GUI semântica).
+- Tela desenhada (pixels) da GUI: R11 cobre o menu (lógica); a aparência fica para screenshot/golden image (F4).
 - Upgrades de velocidade, receitas por datapack, saídas secundárias.
 
 ## Cenários vinculados
-- (F2) `scenarios/crusher-*.yaml` → R1–R9. Validação exploratória feita via MCP em 2026-12-16 (R1–R7, R9 confirmadas).
+Em `example-mod/src/craftai/scenarios/crusher/` (rodam com `./gradlew :example-mod:craftaiTest`):
+
+| Cenário | Regras | Bugs plantados que derruba |
+|---|---|---|
+| `processing.yaml` | R1, R2, R10 | `single_output`, `free_energy`, `fast_processing` |
+| `no_energy.yaml` | R3 | `single_output`, `free_energy`, `progress_not_saved` |
+| `output_full.yaml` | R4 | `void_overflow`, `progress_not_saved` |
+| `automation.yaml` | R6, R7 | `single_output` |
+| `recipes.yaml` (3 instâncias) | R1 | `single_output` |
+| `break_drops.yaml` | R9 | — |
+| `input_empty.yaml` | R5 | — |
+| `gui.yaml` | R11 | `gui_accepts_any` |
+
+R8 (persistência após recarregar o mundo) ainda não tem cenário: exige reinício, fora do alcance de um GameTest.
+Validação exploratória via MCP em 2026-12-16 (R1–R7, R9 confirmadas).
